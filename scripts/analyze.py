@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -140,10 +141,10 @@ def render_timeline_svg(rows: list[dict[str, Any]], st: dict[str, Any]) -> str:
         pts.append(f"{px:.1f},{py:.1f}")
     poly = " ".join(pts)
 
-    ub_str = f"<= {st['ub95_pct']:.2f}%" if st["ub95_pct"] is not None else f"{st['hit_rate_pct']:.2f}%"
+    ub_str = f"≤ {st['ub95_pct']:.2f}%" if st["ub95_pct"] is not None else f"{st['hit_rate_pct']:.2f}%"
     subtitle = (
         f"Endpoint: POST colaboratory.googleapis.com/v1beta/runtimes (H100, SHAPE_STANDARD) | "
-        f"Window: {st['start_utc']} -> {st['end_utc']} ({st['span_min']} min)"
+        f"Window: {st['start_utc']} → {st['end_utc']} ({st['span_min']} min)"
     )
 
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
@@ -261,10 +262,10 @@ def render_math_svg() -> str:
   <!-- Right Panel -->
   <rect x="494" y="76" width="430" height="316" fill="{panel}" rx="8"/>
   <text x="510" y="98" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
-    2. Hoarding Multiplier: E[Wait] = H &times; (N_wait / C)
+    2. Hoarding Multiplier: E[Wait] = H × (N_wait / C)
   </text>
   <text x="510" y="114" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">
-    Expiring CUs ($0 marginal idle cost) push hold time H from 2h &rarr; 16h
+    Expiring CUs ($0 marginal idle cost) push hold time H from 2h → 16h
   </text>
   <line x1="{rx0}" y1="{ry1}" x2="{rx1}" y2="{ry1}" stroke="{grid}" stroke-width="1"/>
   <line x1="{rx0}" y1="{ry0}" x2="{rx0}" y2="{ry1}" stroke="{grid}" stroke-width="1"/>
@@ -307,8 +308,12 @@ def main() -> int:
         return 1
     st = compute_stats(rows)
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
-    (CHARTS_DIR / "h100_availability_timeline.svg").write_text(render_timeline_svg(rows, st), encoding="utf-8")
-    (CHARTS_DIR / "queueing_hoarding_math.svg").write_text(render_math_svg(), encoding="utf-8")
+    svg_tl = render_timeline_svg(rows, st)
+    svg_math = render_math_svg()
+    ET.fromstring(svg_tl)
+    ET.fromstring(svg_math)
+    (CHARTS_DIR / "h100_availability_timeline.svg").write_text(svg_tl, encoding="utf-8")
+    (CHARTS_DIR / "queueing_hoarding_math.svg").write_text(svg_math, encoding="utf-8")
     (ROOT / "data" / "summary.json").write_text(json.dumps(st, indent=2) + "\n", encoding="utf-8")
 
     ub_line = (
