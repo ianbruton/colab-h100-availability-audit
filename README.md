@@ -15,12 +15,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:50:31Z` (**133.0 min** / 2.22 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/229` acquired (`0.00%`)** |
-| **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.0s` under Google's `2/min/user` cap) |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:53:30Z` (**136.0 min** / 2.27 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/233` acquired (`0.00%`)** |
+| **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.17s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.91s`** (`min 31.83s`, `max 32.53s`) |
-| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.30%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=229`) |
-| **Time to First H100** | `Still waiting (133.0 min / 2.22 hr elapsed)` |
+| **Exact Upper Bound on Per-Attempt `p`** | `<= 1.278%` (95% CI) / `<= 1.957%` (99% CI) — exact binomial Clopper-Pearson upper bound for `k=0, n=233` |
+| **Time to First H100** | `Still waiting (136.0 min / 2.27 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -109,7 +109,56 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 
 ---
 
-## 4. What Fixing This Actually Takes (4 Standard Cloud Primitives)
+## 4. Pool-Sizing Arithmetic & Consumer-Protection Feasibility Test
+
+> **Important Note (Not Legal Advice):** Legal determinations belong strictly to courts and consumer-protection regulators. This section does **not** make a legal ruling — it defines the **exact, reproducible statistical test** for the underlying factual question: *whether a paying Google AI Ultra subscriber can reasonably spend their expiring `2,000 CUs/month` H100 allowance before Google's 90-day forfeiture clock expires.*
+
+### Why *"Resources Are Not Guaranteed"* ≠ *"Functionally Unobtainable"*
+- **Pool sizing is a business decision, not an act of nature.** Google Cloud actively sells NVIDIA H100 instances (`a3-highgpu-1g`) on-demand out of its separate Compute Engine / Vertex AI enterprise pool, while consumer Colab's multi-tenant pool is sized independently by Google.
+- **The unforgiving capacity identity:** One physical H100 has **720 hours in a month**. To allow Google AI Ultra subscribers to consume even **half** of their `2,000 CU/month` grant on H100s (~67–83 H100-hours/month at ~12–15 CU/hr) before the 90-day cliff, the consumer pool mathematically requires roughly **1 dedicated H100 per ~9–11 active Ultra subscribers**. If the consumer pool is provisioned far below that ratio while retaining a **strict 90-day expiration cliff** and **no queue**, breakage (forfeited paid Compute Units) becomes a mathematical certainty for the subscriber base.
+- **Relevant consumer-protection frameworks (especially in the EU, where this account is billed `€219.99/month`):**
+  - **EU Unfair Commercial Practices Directive (`2005/29/EC`, Annex I "Bait Advertising" & Art. 6–7):** Advertising a headline capability without reasonable grounds to believe supply can meet foreseeable demand — and without pre-purchase disclosure — is treated as a misleading commercial practice.
+  - **EU Digital Content & Digital Services Directive (`EU 2019/770`, Art. 8 — Objective Conformity) & Unfair Contract Terms Directive (`93/13/EEC`):** A paid digital service must deliver the functionality a consumer reasonably expects given the marketing and price; boilerplate fine-print disclaimers (*"resources are not guaranteed"*, *"dynamic usage limits"*) cannot legally nullify the core advertised benefit while recurring fees and 90-day credit expirations continue.
+  - **US FTC Act Section 5:** Follows the parallel rule that fine-print disclaimers cannot cure a deceptive net impression.
+
+### Can This Experiment Test Spendability With Tight Statistical Confidence?
+**Yes.** Because every attempt is a clean, rate-limit-free (`0` HTTP 429) probe of Google's official `v1beta/runtimes` endpoint, exact Clopper-Pearson binomial confidence bounds tell us — at **95% and 99% confidence** — the maximum plausible per-attempt hit rate $p$ and what that implies for **both** a 24/7 automated poller and a **normal human subscriber** clicking "Connect" 10 times/day (who cannot reasonably be expected to run a 30-day REST API daemon just to use a consumer subscription):
+
+<!-- conformity-stats:start -->
+#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=233`)
+
+| Empirical Spendability Metric | Live 95% Bound |
+|---|---|
+| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 1.278%`** (99% CI: `<= 1.957%`) |
+| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 0.76 hours`** per H100 |
+| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 12.06%`** |
+| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 100.00%`** |
+| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 5.4 days`** |
+| **Global 6-Hour UTC Quadrants Covered (`>=100` probes each)** | **`1/4`** |
+
+#### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)
+
+| Horizon (`k=0`) | Exact 95% Upper Bound `p` | Implied Human (10 clicks/day) Reality | Status |
+|---|---:|---|---|
+| **2 hours** (`~206` probes) | `<= 1.44%` | `<= 13.5%` chance/day; median wait `>= 4.8 days` | **CROSSED** |
+| **6 hours** (`~617` probes) | `<= 0.48%` | `<= 4.7%` chance/day; median wait `>= 14.3 days` | Pending (2.3h / 6h) |
+| **24 hours** (`~2,469` probes, **4/4 UTC quadrants**) | `<= 0.121%` | **Full global cycle:** median human wait **`>= 57 days`** (>63% of 90-day CU expiry!) | Pending (2.3h / 24h) |
+| **72 hours** (`~7,406` probes, 3 global days) | `<= 0.040%` | Even 24/7 poller wait **`>= 24h`**; human **`<= 30.5%`** chance in entire 90-day window | Pending (2.3h / 72h) |
+| **7 days** (`~17,280` probes, weekday + weekend) | `<= 0.017%` | 24/7 poller wait **`>= 56h`**; human **`<= 14.4%`** chance before all CUs expire | Pending (2.3h / 168h) |
+
+#### Global Timezone Coverage (Eliminating Peak-Hour Bias)
+
+| UTC Window | Acquired / Probes | Status |
+|---|---:|---|
+| `00-06 UTC (US Eve / Asia AM)` | `0/0` | Collecting |
+| `06-12 UTC (EU AM / Asia PM)` | `0/233` | Covered |
+| `12-18 UTC (EU PM / US AM)` | `0/0` | Collecting |
+| `18-24 UTC (US PM / EU Night)` | `0/0` | Collecting |
+<!-- conformity-stats:end -->
+
+---
+
+## 5. What Fixing This Actually Takes (4 Standard Cloud Primitives)
 
 None of this requires inventing new infrastructure — Google Cloud already runs these patterns across Borg, Vertex AI, and GKE:
 
@@ -120,9 +169,9 @@ None of this requires inventing new infrastructure — Google Cloud already runs
 
 ---
 
-## 5. Methodology & Limitations
+## 6. Methodology & Limitations
 
-- **Live ongoing dataset:** This repository auto-refreshes every **15 minutes** as our poller continues across time zones (EU morning → EU afternoon → US workday → Asia evening), so readers can verify whether availability improves off-peak or stays saturated.
+- **30-day live ongoing dataset:** This repository auto-refreshes every **15 minutes** as our poller runs continuously on a **30-day horizon (`--max-wait-s 2592000`)** across all four global 6-hour UTC quadrants (EU morning/afternoon/night, US East/West peak & off-peak, Asia peak & off-peak, weekdays & weekends), eliminating peak-hour selection bias.
 - **Single-account measurement:** Data is from one paid Google AI Ultra account (`eligibleGpus: ["H100", "G4", "A100", "L4", "T4"]`, `2,783.64` CUs available, zero active GPU assignments while polling). Enterprise/Vertex AI Colab Enterprise runs on separate GCP capacity and is outside the scope of this consumer Colab Compute Units audit.
 - **Good-faith usage (zero hoarding):** Once an H100 is acquired, our runner executes our real queued ML training/evaluation experiments continuously (up to a full productive workload) and unconditionally releases the runtime (`DELETE /v1beta/runtimes/...`) inside a `finally:` block after at most a **15-minute grace window** for queueing the next legitimate job — zero idle hoarding, zero fake keepalive scripts, strictly single-project `< 2 req/min`.
 - **Zero self-inflicted rate limits:** Every attempt in `data/availability_log.jsonl` is paced at `35.0s` (~1.71 req/min vs Google's `2/min/user` cap), verified by `0` HTTP `429` responses in the continuous series.

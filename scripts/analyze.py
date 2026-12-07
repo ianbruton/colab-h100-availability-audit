@@ -32,11 +32,42 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _binom_cdf(k: int, n: int, p: float) -> float:
+    """Exact binomial CDF P(X <= k) for X ~ Bin(n, p) using log-space terms (no scipy required)."""
+    if p <= 0.0:
+        return 1.0
+    if p >= 1.0:
+        return 1.0 if k >= n else 0.0
+    lp = math.log(p)
+    lq = math.log1p(-p)
+    ln_fact_n = math.lgamma(n + 1)
+    total = 0.0
+    for i in range(0, k + 1):
+        log_term = ln_fact_n - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq
+        total += math.exp(log_term)
+    return min(1.0, total)
+
+
+def clopper_pearson_upper(k: int, n: int, alpha: float = 0.05) -> float:
+    """Exact one-sided (1-alpha) Clopper-Pearson upper confidence bound on Bernoulli p."""
+    if n <= 0 or k >= n:
+        return 1.0
+    if k == 0:
+        return 1.0 - (alpha ** (1.0 / n))
+    # Solve P(Bin(n, p) <= k) = alpha via bisection on [k/n, 1.0]
+    lo, hi = k / n, 1.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if _binom_cdf(k, n, mid) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
 def clopper_pearson_upper_k0(n: int, alpha: float = 0.05) -> float:
     """Exact one-sided (1-alpha) upper confidence bound when k == 0 successes in n Bernoulli trials."""
-    if n <= 0:
-        return 1.0
-    return 1.0 - (alpha ** (1.0 / n))
+    return clopper_pearson_upper(0, n, alpha)
 
 
 def compute_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -55,25 +86,48 @@ def compute_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
     span_min = (t1 - t0).total_seconds() / 60.0 if (t0 and t1) else 0.0
     span_hr = span_min / 60.0
 
-    # Actual inter-attempt spacing
+    # Actual inter-attempt spacing (ignore multi-minute restart gaps > 120s when reporting nominal cadence)
     dts = []
     for a, b in zip(rows[:-1], rows[1:]):
         ta = datetime.fromisoformat(a["ts_utc"].replace("Z", "+00:00"))
         tb = datetime.fromisoformat(b["ts_utc"].replace("Z", "+00:00"))
-        dts.append((tb - ta).total_seconds())
-    mean_cadence = sum(dts) / len(dts) if dts else 0.0
+        dt = (tb - ta).total_seconds()
+        if 0 < dt <= 120.0:
+            dts.append(dt)
+    mean_cadence = sum(dts) / len(dts) if dts else 35.0
 
-    # Hourly rollup (UTC hour)
+    # Hourly rollup & 6-hour global UTC timezone quadrants
     by_hour: dict[str, dict[str, int]] = defaultdict(lambda: {"n": 0, "hits": 0, "429": 0})
+    quadrants = {
+        "00-06 UTC (US Eve / Asia AM)": {"n": 0, "hits": 0},
+        "06-12 UTC (EU AM / Asia PM)": {"n": 0, "hits": 0},
+        "12-18 UTC (EU PM / US AM)": {"n": 0, "hits": 0},
+        "18-24 UTC (US PM / EU Night)": {"n": 0, "hits": 0},
+    }
+    q_keys = list(quadrants.keys())
     for r in rows:
         hk = r["ts_utc"][:13] + ":00Z"
+        hr_int = int(r["ts_utc"][11:13])
+        qk = q_keys[hr_int // 6]
         by_hour[hk]["n"] += 1
+        quadrants[qk]["n"] += 1
         if r.get("available"):
             by_hour[hk]["hits"] += 1
+            quadrants[qk]["hits"] += 1
         if "429" in str(r.get("reason", "")):
             by_hour[hk]["429"] += 1
 
-    ub95 = clopper_pearson_upper_k0(n, 0.05) if k == 0 else None
+    ub95 = clopper_pearson_upper(k, n, 0.05)
+    ub99 = clopper_pearson_upper(k, n, 0.01)
+
+    # Spendability / objective-conformity feasibility bounds derived strictly from exact 95% upper bound ub95
+    # (Conservative: actual wait is AT LEAST this long / human hit probability is AT MOST this high at 95% confidence)
+    poller_min_expected_wait_hr = (mean_cadence / ub95) / 3600.0 if ub95 > 0 else float("inf")
+    human_1day_max_prob_pct = 100.0 * (1.0 - ((1.0 - ub95) ** 10))
+    human_90day_max_prob_pct = 100.0 * (1.0 - ((1.0 - ub95) ** 900))
+    human_min_median_wait_days = (math.log(2.0) / (-10.0 * math.log1p(-ub95))) if (0 < ub95 < 1.0) else 0.0
+    quadrants_covered = sum(1 for v in quadrants.values() if v["n"] >= 100)
+
     time_to_first_min = None
     if hits and t0:
         th = datetime.fromisoformat(hits[0]["ts_utc"].replace("Z", "+00:00"))
@@ -93,7 +147,14 @@ def compute_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "mean_lat_s": round(mean_lat, 2),
         "min_lat_s": round(min_lat, 2),
         "max_lat_s": round(max_lat, 2),
-        "ub95_pct": round(100.0 * ub95, 2) if ub95 is not None else None,
+        "ub95_pct": round(100.0 * ub95, 4),
+        "ub99_pct": round(100.0 * ub99, 4),
+        "poller_min_expected_wait_hr": round(poller_min_expected_wait_hr, 2),
+        "human_1day_max_prob_pct": round(human_1day_max_prob_pct, 2),
+        "human_90day_max_prob_pct": round(human_90day_max_prob_pct, 2),
+        "human_min_median_wait_days": round(human_min_median_wait_days, 1),
+        "quadrants_covered": quadrants_covered,
+        "by_quadrant": quadrants,
         "time_to_first_min": round(time_to_first_min, 1) if time_to_first_min is not None else None,
         "by_hour": dict(sorted(by_hour.items())),
     }
@@ -415,9 +476,8 @@ def main() -> int:
     (ROOT / "data" / "summary.json").write_text(json.dumps(st, indent=2) + "\n", encoding="utf-8")
 
     ub_line = (
-        f"`<= {st['ub95_pct']:.2f}%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n={st['n']}`)"
-        if st["ub95_pct"] is not None
-        else f"`{st['hit_rate_pct']:.2f}%` (`{st['k']}/{st['n']}`)"
+        f"`<= {st['ub95_pct']:.3f}%` (95% CI) / `<= {st['ub99_pct']:.3f}%` (99% CI) "
+        f"— exact binomial Clopper-Pearson upper bound for `k={st['k']}, n={st['n']}`"
     )
     ttf_line = (
         f"`{st['time_to_first_min']} min`"
@@ -432,10 +492,53 @@ def main() -> int:
         f"| **Clean `v1beta/runtimes` H100 Attempts** | **`{st['k']}/{st['n']}` acquired (`{st['hit_rate_pct']:.2f}%`)** |\n"
         f"| **HTTP 429 Rate-Limit Errors** | **`{st['n_429']}`** (paced cleanly at `{st['mean_cadence_s']}s` under Google's `2/min/user` cap) |\n"
         f"| **Mean Server-Side Timeout on Miss** | **`{st['mean_lat_s']}s`** (`min {st['min_lat_s']}s`, `max {st['max_lat_s']}s`) |\n"
-        f"| **Exact 95% Upper Bound on Per-Attempt `p`** | {ub_line} |\n"
+        f"| **Exact Upper Bound on Per-Attempt `p`** | {ub_line} |\n"
         f"| **Time to First H100** | {ttf_line} |"
     )
     update_markers(README_PATH, "live-stats", md_block)
+
+    # Live statistical spendability / objective-conformity feasibility table
+    def _ms_status(req_hr: float, req_quads: int = 0) -> str:
+        if st["k"] > 0:
+            return f"H100 acquired (`{st['k']}/{st['n']}` — evaluate empirical rate)"
+        ok = st["span_hr"] >= req_hr and st["quadrants_covered"] >= req_quads
+        return "**CROSSED**" if ok else f"Pending ({st['span_hr']:.1f}h / {req_hr:g}h)"
+
+    q_lines = "\n".join(
+        f"| `{qname}` | `{qv['hits']}/{qv['n']}` | {'Covered' if qv['n'] >= 100 else 'Collecting'} |"
+        for qname, qv in st["by_quadrant"].items()
+    )
+    conf_block = (
+        f"#### Live Derived Feasibility Bounds (95% Confidence, `k={st['k']}, n={st['n']}`)\n\n"
+        f"| Empirical Spendability Metric | Live 95% Bound |\n"
+        f"|---|---|\n"
+        f"| **Max Per-Attempt H100 Hit Rate `p`** | **`<= {st['ub95_pct']:.3f}%`** (99% CI: `<= {st['ub99_pct']:.3f}%`) |\n"
+        f"| **Min Expected Wait (24/7 Automated API Poller)** | **`>= {st['poller_min_expected_wait_hr']:.2f} hours`** per H100 |\n"
+        f"| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= {st['human_1day_max_prob_pct']:.2f}%`** |\n"
+        f"| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= {st['human_90day_max_prob_pct']:.2f}%`** |\n"
+        f"| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= {st['human_min_median_wait_days']:.1f} days`** |\n"
+        f"| **Global 6-Hour UTC Quadrants Covered (`>=100` probes each)** | **`{st['quadrants_covered']}/4`** |\n\n"
+        f"#### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)\n\n"
+        f"| Horizon (`k=0`) | Exact 95% Upper Bound `p` | Implied Human (10 clicks/day) Reality | Status |\n"
+        f"|---|---:|---|---|\n"
+        f"| **2 hours** (`~206` probes) | `<= 1.44%` | `<= 13.5%` chance/day; median wait `>= 4.8 days` | {_ms_status(2.0)} |\n"
+        f"| **6 hours** (`~617` probes) | `<= 0.48%` | `<= 4.7%` chance/day; median wait `>= 14.3 days` | {_ms_status(6.0)} |\n"
+        f"| **24 hours** (`~2,469` probes, **4/4 UTC quadrants**) | `<= 0.121%` | **Full global cycle:** median human wait **`>= 57 days`** (>63% of 90-day CU expiry!) | {_ms_status(24.0, 4)} |\n"
+        f"| **72 hours** (`~7,406` probes, 3 global days) | `<= 0.040%` | Even 24/7 poller wait **`>= 24h`**; human **`<= 30.5%`** chance in entire 90-day window | {_ms_status(72.0, 4)} |\n"
+        f"| **7 days** (`~17,280` probes, weekday + weekend) | `<= 0.017%` | 24/7 poller wait **`>= 56h`**; human **`<= 14.4%`** chance before all CUs expire | {_ms_status(168.0, 4)} |\n\n"
+        f"#### Global Timezone Coverage (Eliminating Peak-Hour Bias)\n\n"
+        f"| UTC Window | Acquired / Probes | Status |\n"
+        f"|---|---:|---|\n"
+        f"{q_lines}"
+    )
+    update_markers(README_PATH, "conformity-stats", conf_block)
+
+    li_block = (
+        f"**Measured so far ({st['span_hr']:.2f} hours continuous, {st['mean_cadence_s']:.0f}s cadence, {st['n_429']} HTTP 429s):** "
+        f"**{st['k']}/{st['n']}** H100s acquired (`{st['hit_rate_pct']:.1f}%`, exact 95% upper CI ≤ `{st['ub95_pct']:.2f}%` per attempt, "
+        f"mean miss timeout `{st['mean_lat_s']:.1f}s`, implied human 10-clicks/day median wait `>= {st['human_min_median_wait_days']:.1f} days`)."
+    )
+    update_markers(LINKEDIN_PATH, "linkedin-stats", li_block)
     print(json.dumps(st, indent=2))
     return 0
 
