@@ -15,12 +15,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:09:41Z` (**92.2 min** / 1.54 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/159` acquired (`0.00%`)** |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:13:11Z` (**95.7 min** / 1.59 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/165` acquired (`0.00%`)** |
 | **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.01s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.9s`** (`min 31.83s`, `max 32.53s`) |
-| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.87%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=159`) |
-| **Time to First H100** | `Still waiting (>92.2 min elapsed)` |
+| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.80%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=165`) |
+| **Time to First H100** | `Still waiting (95.7 min / 1.59 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -107,6 +107,7 @@ None of this requires inventing new infrastructure — Google Cloud already runs
 
 - **Live ongoing dataset:** This repository auto-refreshes every **15 minutes** as our poller continues across time zones (EU morning → EU afternoon → US workday → Asia evening), so readers can verify whether availability improves off-peak or stays saturated.
 - **Single-account measurement:** Data is from one paid Google AI Ultra account (`eligibleGpus: ["H100", "G4", "A100", "L4", "T4"]`, `2,783.64` CUs available, zero active GPU assignments while polling). Enterprise/Vertex AI Colab Enterprise runs on separate GCP capacity and is outside the scope of this consumer Colab Compute Units audit.
+- **Good-faith usage (zero hoarding):** Once an H100 is acquired, our runner executes the active training/evaluation workload immediately and unconditionally releases the runtime (`DELETE /v1beta/runtimes/...`) in a `finally:` block the instant it finishes — zero idle holding, zero keepalive scripts, strictly single-project `< 2 req/min`.
 - **Zero self-inflicted rate limits:** Every attempt in `data/availability_log.jsonl` is paced at `35.0s` (~1.71 req/min vs Google's `2/min/user` cap), verified by `0` HTTP `429` responses in the continuous series.
 - **Exact hardware spec verified:** `{"variant": "VARIANT_GPU", "accelerator": "H100", "shape": "SHAPE_STANDARD"}` (`SHAPE_HIGHMEM` returns `400 INVALID_RUNTIME_SPEC`).
 - **Burn-rate transparency:** Google does not publish an official static CU/hr table for H100; the `12–18 CU/hr` figure reflects community measurements and will be updated with a direct live `ccu-info` measurement (`consumptionRateHourly`) the moment an H100 runtime is successfully assigned.

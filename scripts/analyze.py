@@ -321,7 +321,11 @@ def main() -> int:
         if st["ub95_pct"] is not None
         else f"`{st['hit_rate_pct']:.2f}%` (`{st['k']}/{st['n']}`)"
     )
-    ttf_line = f"`{st['time_to_first_min']} min`" if st["time_to_first_min"] is not None else f"`Still waiting (>{st['span_min']} min elapsed)`"
+    ttf_line = (
+        f"`{st['time_to_first_min']} min`"
+        if st["time_to_first_min"] is not None
+        else f"`Still waiting ({st['span_min']} min / {st['span_hr']} hr elapsed)`"
+    )
 
     md_block = (
         f"| Metric | Measured Value |\n"
