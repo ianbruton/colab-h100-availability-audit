@@ -20,6 +20,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT / "data" / "availability_log.jsonl"
+CU_PATH = ROOT / "data" / "cu_ledger.jsonl"
 CHARTS_DIR = ROOT / "charts"
 README_PATH = ROOT / "README.md"
 LINKEDIN_PATH = ROOT / "LINKEDIN.md"
@@ -291,6 +292,99 @@ def render_math_svg() -> str:
     return svg
 
 
+def render_cu_svg(cu_rows: list[dict[str, Any]]) -> str:
+    """Clean 2-panel SVG tracking Compute Unit balance accumulation vs live burn rate over time."""
+    W, H = 960, 440
+    bg = "#0f172a"
+    panel = "#1e293b"
+    grid = "#334155"
+    fg = "#f8fafc"
+    muted = "#94a3b8"
+    cyan = "#38bdf8"
+    green = "#10b981"
+    amber = "#f59e0b"
+
+    if not cu_rows:
+        cu_rows = [{"ts_utc": "n/a", "balance_cu": 0.0, "rate_cu_per_hr": 0.0, "active_assignments": 0}]
+
+    bals = [float(r["balance_cu"]) for r in cu_rows]
+    rates = [float(r.get("rate_cu_per_hr", 0.0)) for r in cu_rows]
+    b_start, b_now = bals[0], bals[-1]
+    b_delta = b_now - b_start
+    r_max = max(20.0, max(rates) * 1.15)
+    b_min_v = min(bals)
+    b_max_v = max(bals)
+    pad = max(25.0, (b_max_v - b_min_v) * 0.25)
+    y_lo = max(0.0, b_min_v - pad)
+    y_hi = b_max_v + pad
+
+    x0, x1 = 90, 910
+    pw = x1 - x0
+
+    # Top panel: Balance (y: 105..245)
+    ty0, ty1 = 105, 245
+    th = ty1 - ty0
+    b_pts = []
+    b_dots = []
+    n = len(cu_rows)
+    for i, r in enumerate(cu_rows):
+        px = x0 + (i / max(1, n - 1)) * pw if n > 1 else (x0 + x1) / 2.0
+        py = ty1 - ((float(r["balance_cu"]) - y_lo) / max(1e-6, y_hi - y_lo)) * th
+        b_pts.append(f"{px:.1f},{py:.1f}")
+        if n <= 60 or i in (0, n - 1):
+            b_dots.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3.5" fill="{cyan}"/>')
+
+    # Bottom panel: Burn rate CU/hr (y: 295..395)
+    by0, by1 = 295, 395
+    bh_tot = by1 - by0
+    r_pts = []
+    for i, r in enumerate(cu_rows):
+        px = x0 + (i / max(1, n - 1)) * pw if n > 1 else (x0 + x1) / 2.0
+        py = by1 - (float(r.get("rate_cu_per_hr", 0.0)) / r_max) * bh_tot
+        r_pts.append(f"{px:.1f},{py:.1f}")
+
+    span_str = f"{cu_rows[0]['ts_utc']} → {cu_rows[-1]['ts_utc']} ({n} snapshots)"
+    peak_rate = max(rates)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+  <rect width="{W}" height="{H}" fill="{bg}" rx="12"/>
+  <text x="36" y="38" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700">
+    Account Compute Units Balance &amp; Live Burn Rate: {b_now:,.2f} CUs ({b_delta:+.2f} Δ | Peak burn: {peak_rate:.2f} CU/hr)
+  </text>
+  <text x="36" y="60" fill="{muted}" font-family="ui-monospace, monospace" font-size="12">
+    Source: live ccu-info snapshots (15-min intervals) | {span_str}
+  </text>
+
+  <!-- Top panel: Balance -->
+  <rect x="36" y="74" width="888" height="190" fill="{panel}" rx="8"/>
+  <text x="52" y="96" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    Compute Unit Balance Over Time (Monthly Grants Accumulating vs Actual Spend)
+  </text>
+  <line x1="{x0}" y1="{ty1}" x2="{x1}" y2="{ty1}" stroke="{grid}" stroke-width="1"/>
+  <line x1="{x0}" y1="{(ty0+ty1)/2:.1f}" x2="{x1}" y2="{(ty0+ty1)/2:.1f}" stroke="{grid}" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="{x0-8}" y="{ty1+4}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">{y_lo:,.0f}</text>
+  <text x="{x0-8}" y="{(ty0+ty1)/2+4:.1f}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">{(y_lo+y_hi)/2:,.0f}</text>
+  <text x="{x0-8}" y="{ty0+10}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">{y_hi:,.0f}</text>
+  <polyline fill="none" stroke="{cyan}" stroke-width="2.5" points="{" ".join(b_pts)}"/>
+  {"".join(b_dots)}
+
+  <!-- Bottom panel: Burn rate -->
+  <rect x="36" y="276" width="888" height="140" fill="{panel}" rx="8"/>
+  <text x="52" y="296" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    Measured Consumption Rate (CU/hr) — Flatline at 0.00 While Waiting on NO_RUNTIMES
+  </text>
+  <line x1="{x0}" y1="{by1}" x2="{x1}" y2="{by1}" stroke="{grid}" stroke-width="1"/>
+  <line x1="{x0}" y1="{by1 - (15.0/r_max)*bh_tot:.1f}" x2="{x1}" y2="{by1 - (15.0/r_max)*bh_tot:.1f}" stroke="{amber}" stroke-width="1" stroke-dasharray="4,4"/>
+  <text x="{x1-190}" y="{by1 - (15.0/r_max)*bh_tot - 4:.1f}" fill="{amber}" font-family="ui-monospace, monospace" font-size="10">~15 CU/hr est. H100 rate</text>
+  <text x="{x0-8}" y="{by1+4}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">0</text>
+  <text x="{x0-8}" y="{by0+10}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">{int(r_max)}</text>
+  <polyline fill="none" stroke="{green}" stroke-width="2.5" points="{" ".join(r_pts)}"/>
+  <text x="{x0}" y="410" fill="{muted}" font-family="ui-monospace, monospace" font-size="10">{cu_rows[0]['ts_utc']}</text>
+  <text x="{x1}" y="410" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="10">{cu_rows[-1]['ts_utc']}</text>
+</svg>
+'''
+    return svg
+
+
 def update_markers(path: Path, marker: str, body: str) -> None:
     if not path.exists():
         return
@@ -308,12 +402,16 @@ def main() -> int:
         return 1
     st = compute_stats(rows)
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
+    cu_rows = load_rows(CU_PATH)
     svg_tl = render_timeline_svg(rows, st)
     svg_math = render_math_svg()
+    svg_cu = render_cu_svg(cu_rows)
     ET.fromstring(svg_tl)
     ET.fromstring(svg_math)
+    ET.fromstring(svg_cu)
     (CHARTS_DIR / "h100_availability_timeline.svg").write_text(svg_tl, encoding="utf-8")
     (CHARTS_DIR / "queueing_hoarding_math.svg").write_text(svg_math, encoding="utf-8")
+    (CHARTS_DIR / "cu_balance_trend.svg").write_text(svg_cu, encoding="utf-8")
     (ROOT / "data" / "summary.json").write_text(json.dumps(st, indent=2) + "\n", encoding="utf-8")
 
     ub_line = (

@@ -15,12 +15,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:13:11Z` (**95.7 min** / 1.59 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/165` acquired (`0.00%`)** |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:33:01Z` (**115.5 min** / 1.93 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/199` acquired (`0.00%`)** |
 | **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.01s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.9s`** (`min 31.83s`, `max 32.53s`) |
-| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.80%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=165`) |
-| **Time to First H100** | `Still waiting (95.7 min / 1.59 hr elapsed)` |
+| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.49%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=199`) |
+| **Time to First H100** | `Still waiting (115.5 min / 1.93 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -91,6 +91,8 @@ Google does not publish an official static CU/hr rate table for consumer Colab G
 - Across the customer base, interactive humans who click "Connect" once in a browser lose virtually 100% of freeing slots to continuous pollers and 24h hoarders — turning a headline `$200+/mo` subscription benefit into high-breakage expiring credits.
 - **This is not an isolated account issue:** On Google's own `googlecolab/colabtools` tracker (e.g., Issue `#6377`, *"Why am I unable to connect to a runtime?"*) and `r/GoogleColab`, Colab Pro, Pro+, and Google AI Ultra subscribers widely report holding hundreds or thousands of unused Compute Units while being locked out by `"Allocating runtime"` hangs, `"Cannot connect to GPU backend"`, and `NO_RUNTIMES` errors — a bottleneck widely linked to bundling `200`–`2,000` monthly CUs into Google AI Pro/Ultra plans without scaling high-end GPU capacity to match.
 - **Compute Unit Balance & Spend Tracking (`data/cu_ledger.jsonl`):** Every 15 minutes, our repo logs sanitized `balance_cu`, `rate_cu_per_hr`, and `active_assignments` snapshots so readers can track exact CU accumulation vs real H100 spend over time (and verify the exact live H100 CU/hr burn rate if/when an H100 is assigned).
+
+![Account Compute Units Balance and Live Burn Rate](charts/cu_balance_trend.svg)
 
 ---
 
