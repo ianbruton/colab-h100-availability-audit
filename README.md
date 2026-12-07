@@ -17,12 +17,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T20:07:50Z` (**810.3 min** / 13.51 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/1389` acquired (`0.00%`)** |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T20:23:00Z` (**825.5 min** / 13.76 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/1415` acquired (`0.00%`)** |
 | **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.03s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.99s`** (`min 30.47s`, `max 33.56s`) |
-| **Exact Upper Bound on Per-Attempt `p`** | `<= 0.215%` (95% CI) / `<= 0.331%` (99% CI) (exact binomial Clopper-Pearson upper bound for `k=0, n=1389`) |
-| **Time to First H100** | `Still waiting (810.3 min / 13.51 hr elapsed)` |
+| **Exact Upper Bound on Per-Attempt `p`** | `<= 0.211%` (95% CI) / `<= 0.325%` (99% CI) (exact binomial Clopper-Pearson upper bound for `k=0, n=1415`) |
+| **Time to First H100** | `Still waiting (825.5 min / 13.76 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -129,15 +129,15 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 ![Statistical Evidence Countdown to Clopper-Pearson Confidence Thresholds](charts/confidence_countdown.svg)
 
 <!-- conformity-stats:start -->
-#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=1389`)
+#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=1415`)
 
 | Empirical Spendability Metric | Live 95% Bound |
 |---|---|
-| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 0.215%`** (99% CI: `<= 0.331%`) |
-| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 4.52 hours`** per H100 |
-| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 2.13%`** |
-| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 85.65%`** |
-| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 32.1 days`** |
+| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 0.211%`** (99% CI: `<= 0.325%`) |
+| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 4.60 hours`** per H100 |
+| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 2.09%`** |
+| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 85.12%`** |
+| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 32.7 days`** |
 | **Global 6-Hour UTC Quadrants Fully Covered (`>=550` probes each)** | **`2/4`** |
 
 #### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)
@@ -146,9 +146,9 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 |---|---:|---|---|
 | **2 hours** (`~206` probes) | `<= 1.44%` | `<= 13.5%` chance/day; median wait `>= 4.8 days` | **CROSSED** |
 | **6 hours** (`~617` probes) | `<= 0.48%` | `<= 4.7%` chance/day; median wait `>= 14.3 days` | **CROSSED** |
-| **24 hours** (`~2,469` probes, **4/4 UTC quadrants**) | `<= 0.121%` | **Full global cycle:** median human wait **`>= 57 days`** (>63% of 90-day CU expiry!) | Pending (13.5h / 24h) |
-| **72 hours** (`~7,406` probes, 3 global days) | `<= 0.040%` | Even 24/7 poller wait **`>= 24h`**; human **`<= 30.5%`** chance in entire 90-day window | Pending (13.5h / 72h) |
-| **7 days** (`~17,280` probes, weekday + weekend) | `<= 0.017%` | 24/7 poller wait **`>= 56h`**; human **`<= 14.4%`** chance before all CUs expire | Pending (13.5h / 168h) |
+| **24 hours** (`~2,469` probes, **4/4 UTC quadrants**) | `<= 0.121%` | **Full global cycle:** median human wait **`>= 57 days`** (>63% of 90-day CU expiry!) | Pending (13.8h / 24h) |
+| **72 hours** (`~7,406` probes, 3 global days) | `<= 0.040%` | Even 24/7 poller wait **`>= 24h`**; human **`<= 30.5%`** chance in entire 90-day window | Pending (13.8h / 72h) |
+| **7 days** (`~17,280` probes, weekday + weekend) | `<= 0.017%` | 24/7 poller wait **`>= 56h`**; human **`<= 14.4%`** chance before all CUs expire | Pending (13.8h / 168h) |
 
 #### Global Timezone Coverage (Eliminating Peak-Hour Bias)
 
@@ -157,7 +157,7 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 | `00-06 UTC (US Eve / Asia AM)` | `0/0` | Pending |
 | `06-12 UTC (EU AM / Asia PM)` | `0/552` | **Covered** (full 6h window) |
 | `12-18 UTC (EU PM / US AM)` | `0/617` | **Covered** (full 6h window) |
-| `18-24 UTC (US PM / EU Night)` | `0/220` | In progress (220 / 550) |
+| `18-24 UTC (US PM / EU Night)` | `0/246` | In progress (246 / 550) |
 <!-- conformity-stats:end -->
 
 ---
