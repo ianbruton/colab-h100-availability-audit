@@ -15,12 +15,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:35:56Z` (**118.4 min** / 1.97 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/204` acquired (`0.00%`)** |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:39:26Z` (**121.9 min** / 2.03 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/210` acquired (`0.00%`)** |
 | **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.0s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.9s`** (`min 31.83s`, `max 32.53s`) |
-| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.46%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=204`) |
-| **Time to First H100** | `Still waiting (118.4 min / 1.97 hr elapsed)` |
+| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 1.42%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=210`) |
+| **Time to First H100** | `Still waiting (121.9 min / 2.03 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -84,12 +84,25 @@ Combine three policies Google ships simultaneously:
 
 ---
 
-## 3. The Expiring Compute-Unit Math & Widespread Community Reports
+## 3. Top-Tier Ceiling, Unbundled Retail Value & 90-Day Expiration Economics
 
-Google does not publish an official static CU/hr rate table for consumer Colab GPUs (itself a transparency gap — live burn rate is only exposed after a GPU is running). At community-observed H100 burn rates of **~12–18 CU/hr**:
-- **2,000 CUs/month** (Google AI Ultra) requires burning **`111–167 H100 hours/month`** = **`3.7–5.6 H100 hours EVERY single day`** just to avoid forfeiting paid units to the 90-day cliff.
-- Across the customer base, interactive humans who click "Connect" once in a browser lose virtually 100% of freeing slots to continuous pollers and 24h hoarders — turning a headline `$200+/mo` subscription benefit into high-breakage expiring credits.
-- **This is not an isolated account issue:** On Google's own `googlecolab/colabtools` tracker (e.g., Issue `#6377`, *"Why am I unable to connect to a runtime?"*) and `r/GoogleColab`, Colab Pro, Pro+, and Google AI Ultra subscribers widely report holding hundreds or thousands of unused Compute Units while being locked out by `"Allocating runtime"` hangs, `"Cannot connect to GPU backend"`, and `NO_RUNTIMES` errors — a bottleneck widely linked to bundling `200`–`2,000` monthly CUs into Google AI Pro/Ultra plans without scaling high-end GPU capacity to match.
+### Literally No Upgrade Left: Google AI Ultra 20x (`€219.99/month`)
+A common reaction to Colab GPU scarcity is *"maybe you're on a free or lower-priority tier."* This audit is run on **the highest consumer plan Google sells** — **Google AI Ultra (20x, 30 TB, `€219.99/month`)**. There is no higher priority add-on or consumer tier to upgrade into; every option on the Google One membership page is **`Downgrade`**:
+
+![Google One Plan Page Showing Only Downgrade Options Below Google AI Ultra 20x](evidence/google_ai_ultra_plan_ceiling.png)
+
+### What 2,000 Expiring Compute Units/Month Costs at Google's Own Retail Rates
+When you unbundle the `2,000 CUs/month` allowance using Google's own published standalone Colab pricing (`colab.research.google.com/signup`), the Colab allocation represents a huge portion of the subscription's total retail value:
+
+| Standalone Google Colab Benchmark | Published US Price | Effective Rate | Implied Retail Value of `2,000 CUs/mo` | Annualized Value |
+|---|---|---:|---:|---:|
+| **Colab Pay As You Go** | `$9.99 / 100 CUs` (`$49.99 / 500 CUs`) | `$0.100 / CU` | **`$199.96 / month`** | **`$2,399.52 / year`** |
+| **Standalone Colab Pro+** | `$49.99 / mo` (`500–600 CUs/mo`) | `$0.083–$0.100 / CU` | **`$166.63–$199.96 / month`** | **`$1,999.60–$2,399.52 / year`** |
+
+- **Current unspendable balance (`2,783.61 CUs`):** `~$232–$278` of standalone Colab compute sitting idle on the account while `colaboratory.googleapis.com/v1beta/runtimes` returns `NO_RUNTIMES`.
+- **90-day use-it-or-lose-it cliff:** Once a subscriber reaches the 90-day steady state, every month that H100 capacity remains effectively unallocatable means **`~$167–$200/month` of paid retail compute value silently evaporates** — even though the subscriber is actively attempting to spend it on legitimate workloads.
+- **Implied burn rate vs. availability:** Google does not publish an official static CU/hr rate table for consumer Colab GPUs (itself a transparency gap — live burn rate is only exposed after a GPU is running). At community-observed H100 burn rates of **~12–18 CU/hr**, burning **2,000 CUs/month** requires **`111–167 H100 hours/month`** = **`3.7–5.6 H100 hours EVERY single day`** just to avoid forfeiting paid units to expiration.
+- **Not an isolated account issue:** On Google's own `googlecolab/colabtools` tracker (e.g., Issue `#6377`, *"Why am I unable to connect to a runtime?"*) and `r/GoogleColab`, Colab Pro, Pro+, and Google AI Ultra subscribers widely report holding hundreds or thousands of unused Compute Units while being locked out by `"Allocating runtime"` hangs, `"Cannot connect to GPU backend"`, and `NO_RUNTIMES` errors — a bottleneck widely linked to bundling `200`–`2,000` monthly CUs into Google AI Pro/Ultra plans without scaling high-end GPU capacity to match.
 - **Compute Unit Balance & Spend Tracking (`data/cu_ledger.jsonl`):** Every 15 minutes, our repo logs sanitized `balance_cu`, `rate_cu_per_hr`, and `active_assignments` snapshots so readers can track exact CU accumulation vs real H100 spend over time (and verify the exact live H100 CU/hr burn rate if/when an H100 is assigned).
 
 ![Account Compute Units Balance and Live Burn Rate](charts/cu_balance_trend.svg)
@@ -124,4 +137,4 @@ None of this requires inventing new infrastructure — Google Cloud already runs
 python3 scripts/analyze.py
 ```
 
-Outputs `data/summary.json`, `charts/h100_availability_timeline.svg`, and `charts/queueing_hoarding_math.svg` directly from `data/availability_log.jsonl`.
+Outputs `data/summary.json`, `charts/h100_availability_timeline.svg`, `charts/queueing_hoarding_math.svg`, and `charts/cu_balance_trend.svg` directly from `data/availability_log.jsonl` and `data/cu_ledger.jsonl`.

@@ -4,9 +4,9 @@
 
 ---
 
-I upgraded to Google's top AI subscription partly for the bundled **2,000 Google Colab Compute Units/month** so I could cut down my other GPU/API bills.
+I'm on the highest consumer subscription Google sells (**Google AI Ultra 20x**, `€219.99/month` — literally only `Downgrade` buttons left on the plan page), partly for the bundled **2,000 Google Colab Compute Units/month**. At Google's own standalone Pay-As-You-Go pricing (`$49.99 / 500 CUs`), that allowance alone carries **`~$167–$200/month`** in unbundled retail value.
 
-Today I have **2,783 paid Compute Units** sitting in my account — expiring on a strict **90-day clock** — and I couldn't get a single H100.
+Today I have **2,783 paid Compute Units** (`~$232–$278` retail) sitting in my account — expiring on a strict **90-day clock** — and I couldn't get a single H100. Every month those credits roll off unused, that chunk of the subscription is effectively set on fire.
 
 So I stopped guessing and audited Google's official Colab REST API (`colaboratory.googleapis.com/v1beta/runtimes`) directly. What I found explains why the experience feels like a GPU casino:
 
@@ -16,7 +16,7 @@ So I stopped guessing and audited Google's official Colab REST API (`colaborator
 4. **No server-side FIFO queue.** Because unused CUs expire in 90 days (making the marginal cost of keeping a GPU idle `$0`), rational users hoard GPUs up to the 24h cap once they snag one — crushing fleet turnover and starving everyone else.
 
 <!-- linkedin-stats:start -->
-**Measured so far (1.97 hours continuous, 35s cadence, 0 HTTP 429s):** **0/204** H100s acquired (`0.0%`, exact 95% upper CI ≤ `1.46%` per attempt, mean miss timeout `31.9s`).
+**Measured so far (2.03 hours continuous, 35s cadence, 0 HTTP 429s):** **0/210** H100s acquired (`0.0%`, exact 95% upper CI ≤ `1.42%` per attempt, mean miss timeout `31.9s`).
 <!-- linkedin-stats:end -->
 
 Google is one of the largest cloud providers on Earth. Three standard primitives fix this overnight:
