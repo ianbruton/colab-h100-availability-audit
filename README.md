@@ -42,6 +42,9 @@ Querying Google's own Service Usage Quota API (`serviceusage.googleapis.com/v1be
 
 Notice this is **not** 2 requests/min per GPU model — it is **2 requests/min total across all accelerators combined**. Attempting to check `H100`, `G4`, `A100`, and `L4` concurrently immediately returns `HTTP 429 Quota exceeded for quota metric 'Create Runtime requests'`.
 
+> *"Why not just create one GCP project per experiment and get 2/min per project?"*
+> Because `colaboratory.googleapis.com` runs under Google Cloud / Google APIs Terms of Service, which explicitly prohibit using multiple projects *"in a manner intended to circumvent usage limits or quotas"* — without cleanly defining where one legitimate "project" ends and another begins. If you're willing to risk an automated ToS flag and argue your case with a support bot just to poll for the H100 you already paid for, *I guess you could call that a viable strategy* — I'm not willing to risk the ban. This audit deliberately stays strictly inside **1 project, `< 2 req/min`, and `0` HTTP 429s**.
+
 ### Flaw 2: No Read-Only Availability Endpoint & No Ordered Preference List
 - `GET /tun/m/ccu-info` returns `eligibleGpus` (account entitlement), **never live stock or wait estimates**.
 - `POST /v1beta/runtimes` accepts only a **single scalar `accelerator`** — you cannot submit `["H100", "G4", "A100"]` in order of preference.
