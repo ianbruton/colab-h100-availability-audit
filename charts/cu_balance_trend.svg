@@ -23,7 +23,7 @@
   <!-- Bottom panel: Burn rate -->
   <rect x="36" y="276" width="888" height="140" fill="#1e293b" rx="8"/>
   <text x="52" y="296" fill="#f8fafc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
-    Measured Consumption Rate (CU/hr) — Flatline at 0.00 While Waiting on NO_RUNTIMES
+    Measured Consumption Rate (CU/hr): Flatline at 0.00 While Waiting on NO_RUNTIMES
   </text>
   <line x1="90" y1="395" x2="910" y2="395" stroke="#334155" stroke-width="1"/>
   <line x1="90" y1="320.0" x2="910" y2="320.0" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4,4"/>

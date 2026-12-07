@@ -431,7 +431,7 @@ def render_cu_svg(cu_rows: list[dict[str, Any]]) -> str:
   <!-- Bottom panel: Burn rate -->
   <rect x="36" y="276" width="888" height="140" fill="{panel}" rx="8"/>
   <text x="52" y="296" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
-    Measured Consumption Rate (CU/hr) — Flatline at 0.00 While Waiting on NO_RUNTIMES
+    Measured Consumption Rate (CU/hr): Flatline at 0.00 While Waiting on NO_RUNTIMES
   </text>
   <line x1="{x0}" y1="{by1}" x2="{x1}" y2="{by1}" stroke="{grid}" stroke-width="1"/>
   <line x1="{x0}" y1="{by1 - (15.0/r_max)*bh_tot:.1f}" x2="{x1}" y2="{by1 - (15.0/r_max)*bh_tot:.1f}" stroke="{amber}" stroke-width="1" stroke-dasharray="4,4"/>
@@ -642,7 +642,7 @@ def main() -> int:
 
     ub_line = (
         f"`<= {st['ub95_pct']:.3f}%` (95% CI) / `<= {st['ub99_pct']:.3f}%` (99% CI) "
-        f"— exact binomial Clopper-Pearson upper bound for `k={st['k']}, n={st['n']}`"
+        f"(exact binomial Clopper-Pearson upper bound for `k={st['k']}, n={st['n']}`)"
     )
     ttf_line = (
         f"`{st['time_to_first_min']} min`"
@@ -665,7 +665,7 @@ def main() -> int:
     # Live statistical spendability / objective-conformity feasibility table
     def _ms_status(req_hr: float, req_quads: int = 0) -> str:
         if st["k"] > 0:
-            return f"H100 acquired (`{st['k']}/{st['n']}` — evaluate empirical rate)"
+            return f"H100 acquired (`{st['k']}/{st['n']}`, evaluate empirical rate)"
         ok = st["span_hr"] >= req_hr and st["quadrants_covered"] >= req_quads
         return "**CROSSED**" if ok else f"Pending ({st['span_hr']:.1f}h / {req_hr:g}h)"
 
