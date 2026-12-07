@@ -12,7 +12,7 @@ I'm on the highest consumer plan Google sells (**Google AI Ultra 20x**, €219.9
 
 Today I have **2,783 paid Compute Units** (~$232–$278 retail) sitting in my account — expiring on a strict **90-day clock** — and I couldn't get a single H100.
 
-So I stopped guessing and launched a **30-day, rate-limit-compliant live statistical audit** against Google's official Colab REST API (`colaboratory.googleapis.com/v1beta/runtimes`), counting down to exact **95% & 99% Clopper-Pearson confidence thresholds** across all 4 global UTC time zones (testing the factual predicate behind EU Digital Content & Bait-Advertising consumer protections — not legal advice, just reproducible math):
+So I stopped guessing and instrumented my actual ML job runner — a **bona fide, rate-limit-compliant job queue** (real open-weight LoRA training & benchmark evals queued to execute the instant an H100 allocates, *not* synthetic probing) — as a **30-day live statistical audit** against Google's official Colab REST API (`colaboratory.googleapis.com/v1beta/runtimes`), counting down to exact **95% & 99% Clopper-Pearson confidence thresholds** across all 4 global UTC time zones (testing the factual predicate behind EU Digital Content & Bait-Advertising consumer protections — not legal advice, just reproducible math):
 
 1. **Global `2 req/min` cap across ALL GPUs combined.** Google's own Service Usage API confirms `create_runtime_requests` is capped at `2/min/user` total — not per GPU.
 2. **No read-only availability endpoint & no preference list.** You can't ask *"give me H100, else G4, else A100"* in one call, and checking them in parallel immediately trips `HTTP 429`.
