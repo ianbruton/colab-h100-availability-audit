@@ -13,12 +13,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T07:24:46Z` (**47.3 min** / 0.79 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/82` acquired (`0.00%`)** |
-| **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.01s` under Google's `2/min/user` cap) |
-| **Mean Server-Side Timeout on Miss** | **`31.9s`** (`min 31.83s`, `max 32.11s`) |
-| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 3.59%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=82`) |
-| **Time to First H100** | `Still waiting (>47.3 min elapsed)` |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T07:39:20Z` (**61.8 min** / 1.03 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/107` acquired (`0.00%`)** |
+| **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.0s` under Google's `2/min/user` cap) |
+| **Mean Server-Side Timeout on Miss** | **`31.9s`** (`min 31.83s`, `max 32.53s`) |
+| **Exact 95% Upper Bound on Per-Attempt `p`** | `<= 2.76%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n=107`) |
+| **Time to First H100** | `Still waiting (>61.8 min elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)

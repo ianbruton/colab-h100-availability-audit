@@ -16,7 +16,7 @@ So I stopped guessing and audited Google's official Colab REST API (`colaborator
 4. **No server-side FIFO queue.** Because unused CUs expire in 90 days (making the marginal cost of keeping a GPU idle `$0`), rational users hoard GPUs up to the 24h cap once they snag one — crushing fleet turnover and starving everyone else.
 
 <!-- linkedin-stats:start -->
-**Measured so far (0.79 hours continuous, 35s cadence, 0 HTTP 429s):** **0/82** H100s acquired (`0.0%`, exact 95% upper CI ≤ `3.59%` per attempt, mean miss timeout `31.9s`).
+**Measured so far (1.03 hours continuous, 35s cadence, 0 HTTP 429s):** **0/107** H100s acquired (`0.0%`, exact 95% upper CI ≤ `2.76%` per attempt, mean miss timeout `31.9s`).
 <!-- linkedin-stats:end -->
 
 Google is one of the largest cloud providers on Earth. Three standard primitives fix this overnight:
