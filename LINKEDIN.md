@@ -24,6 +24,6 @@ Google is one of the largest cloud providers on Earth. Three standard primitives
 - An **ordered GPU preference list** in one API call
 - A **read-only availability endpoint** (plus pausing CU expiration during prolonged `NO_RUNTIMES`)
 
-Full empirical dataset (`availability_log.jsonl`), sanitized API captures, queueing math, and reproducible scripts on GitHub: `[INSERT_GITHUB_URL]`
+Full empirical dataset (`availability_log.jsonl`), sanitized API captures, queueing math, and reproducible scripts on GitHub: https://github.com/ianbruton/colab-h100-availability-audit
 
 #GoogleCloud #GoogleColab #AIInfrastructure #MLOps #GPUCompute
