@@ -15,12 +15,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:53:30Z` (**136.0 min** / 2.27 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/233` acquired (`0.00%`)** |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-07T08:56:25Z` (**138.9 min** / 2.32 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/238` acquired (`0.00%`)** |
 | **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.17s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.91s`** (`min 31.83s`, `max 32.53s`) |
-| **Exact Upper Bound on Per-Attempt `p`** | `<= 1.278%` (95% CI) / `<= 1.957%` (99% CI) — exact binomial Clopper-Pearson upper bound for `k=0, n=233` |
-| **Time to First H100** | `Still waiting (136.0 min / 2.27 hr elapsed)` |
+| **Exact Upper Bound on Per-Attempt `p`** | `<= 1.251%` (95% CI) / `<= 1.916%` (99% CI) — exact binomial Clopper-Pearson upper bound for `k=0, n=238` |
+| **Time to First H100** | `Still waiting (138.9 min / 2.32 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -124,16 +124,18 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 ### Can This Experiment Test Spendability With Tight Statistical Confidence?
 **Yes.** Because every attempt is a clean, rate-limit-free (`0` HTTP 429) probe of Google's official `v1beta/runtimes` endpoint, exact Clopper-Pearson binomial confidence bounds tell us — at **95% and 99% confidence** — the maximum plausible per-attempt hit rate $p$ and what that implies for **both** a 24/7 automated poller and a **normal human subscriber** clicking "Connect" 10 times/day (who cannot reasonably be expected to run a 30-day REST API daemon just to use a consumer subscription):
 
+![Statistical Evidence Countdown to Clopper-Pearson Confidence Thresholds](charts/confidence_countdown.svg)
+
 <!-- conformity-stats:start -->
-#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=233`)
+#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=238`)
 
 | Empirical Spendability Metric | Live 95% Bound |
 |---|---|
-| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 1.278%`** (99% CI: `<= 1.957%`) |
-| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 0.76 hours`** per H100 |
-| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 12.06%`** |
+| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 1.251%`** (99% CI: `<= 1.916%`) |
+| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 0.78 hours`** per H100 |
+| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 11.83%`** |
 | **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 100.00%`** |
-| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 5.4 days`** |
+| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 5.5 days`** |
 | **Global 6-Hour UTC Quadrants Covered (`>=100` probes each)** | **`1/4`** |
 
 #### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)
@@ -151,7 +153,7 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 | UTC Window | Acquired / Probes | Status |
 |---|---:|---|
 | `00-06 UTC (US Eve / Asia AM)` | `0/0` | Collecting |
-| `06-12 UTC (EU AM / Asia PM)` | `0/233` | Covered |
+| `06-12 UTC (EU AM / Asia PM)` | `0/238` | Covered |
 | `12-18 UTC (EU PM / US AM)` | `0/0` | Collecting |
 | `18-24 UTC (US PM / EU Night)` | `0/0` | Collecting |
 <!-- conformity-stats:end -->
@@ -186,4 +188,4 @@ None of this requires inventing new infrastructure — Google Cloud already runs
 python3 scripts/analyze.py
 ```
 
-Outputs `data/summary.json`, `charts/h100_availability_timeline.svg`, `charts/queueing_hoarding_math.svg`, and `charts/cu_balance_trend.svg` directly from `data/availability_log.jsonl` and `data/cu_ledger.jsonl`.
+Outputs `data/summary.json`, `charts/h100_availability_timeline.svg`, `charts/queueing_hoarding_math.svg`, `charts/cu_balance_trend.svg`, and `charts/confidence_countdown.svg` directly from `data/availability_log.jsonl` and `data/cu_ledger.jsonl`.

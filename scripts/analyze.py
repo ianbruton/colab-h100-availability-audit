@@ -446,6 +446,168 @@ def render_cu_svg(cu_rows: list[dict[str, Any]]) -> str:
     return svg
 
 
+def render_countdown_svg(st: dict[str, Any]) -> str:
+    """2-panel SVG: (Top) Log-log Clopper-Pearson 95%/99% bound decay & live position; (Bottom) Milestone countdown bars."""
+    W, H = 960, 480
+    bg = "#0f172a"
+    panel = "#1e293b"
+    grid = "#334155"
+    fg = "#f8fafc"
+    muted = "#94a3b8"
+    cyan = "#38bdf8"
+    purple = "#a78bfa"
+    green = "#10b981"
+    amber = "#f59e0b"
+    rose = "#f43f5e"
+
+    n = max(1, int(st["n"]))
+    k = int(st["k"])
+    cadence = float(st.get("mean_cadence_s") or 35.0)
+    ub95_pct = float(st["ub95_pct"])
+    ub99_pct = float(st["ub99_pct"])
+
+    # Milestones: (label, target_n, target_hr, short_desc)
+    milestones = [
+        ("2h", 206, 2.0, "p ≤ 1.44% | Human ≥ 4.8d wait"),
+        ("6h", 617, 6.0, "p ≤ 0.48% | Human ≥ 14.3d wait"),
+        ("24h (Global)", 2469, 24.0, "p ≤ 0.12% | Human ≥ 57d wait (4/4 UTC)"),
+        ("72h (3-Day)", 7406, 72.0, "p ≤ 0.04% | Poller ≥ 24h, Human ≤ 31% in 90d"),
+        ("7d (Week)", 17280, 168.0, "p ≤ 0.017% | Poller ≥ 56h, Human ≤ 14% in 90d"),
+    ]
+
+    # Top panel: Log-Log decay curve for N in [10 .. 20000], p_pct in [0.01% .. 100%]
+    x0, x1 = 84, 910
+    y0, y1 = 104, 246
+    pw, ph = x1 - x0, y1 - y0
+    log_n_min, log_n_max = math.log10(10.0), math.log10(25000.0)
+    log_p_min, log_p_max = math.log10(0.01), math.log10(100.0)  # 0.01% .. 100%
+
+    def nx(nv: float) -> float:
+        ln = math.log10(max(10.0, min(25000.0, nv)))
+        return x0 + ((ln - log_n_min) / (log_n_max - log_n_min)) * pw
+
+    def py(p_pct: float) -> float:
+        lp = math.log10(max(0.01, min(100.0, p_pct)))
+        return y1 - ((lp - log_p_min) / (log_p_max - log_p_min)) * ph
+
+    # Curves (95% & 99% for k=0 theoretical reference)
+    pts95_done, pts95_rem, pts99_all = [], [], []
+    for i in range(120):
+        nv = 10.0 ** (log_n_min + (i / 119.0) * (log_n_max - log_n_min))
+        u95 = clopper_pearson_upper(0, max(1, int(round(nv))), 0.05) * 100.0
+        u99 = clopper_pearson_upper(0, max(1, int(round(nv))), 0.01) * 100.0
+        pt95 = f"{nx(nv):.1f},{py(u95):.1f}"
+        pts99_all.append(f"{nx(nv):.1f},{py(u99):.1f}")
+        if nv <= n:
+            pts95_done.append(pt95)
+        else:
+            pts95_rem.append(pt95)
+    cur_x = nx(n)
+    cur_y = py(ub95_pct)
+    cur_pt = f"{cur_x:.1f},{cur_y:.1f}"
+    if k == 0:
+        pts95_done.append(cur_pt)
+        pts95_rem.insert(0, cur_pt)
+
+    # Shaded completed area under 95% trajectory
+    done_poly = " ".join(pts95_done) if len(pts95_done) >= 2 else f"{nx(10):.1f},{py(26):.1f} {cur_pt}"
+    rem_poly = " ".join(pts95_rem) if len(pts95_rem) >= 2 else cur_pt
+    all99_poly = " ".join(pts99_all)
+
+    # Horizontal log-Y gridlines at 0.01%, 0.1%, 1%, 10%, 100%
+    y_guides = []
+    for val, lbl in [(0.01, "0.01%"), (0.1, "0.1%"), (1.0, "1%"), (10.0, "10%"), (100.0, "100%")]:
+        gy = py(val)
+        y_guides.append(
+            f'<line x1="{x0}" y1="{gy:.1f}" x2="{x1}" y2="{gy:.1f}" stroke="{grid}" stroke-width="1" stroke-dasharray="3,4"/>'
+            f'<text x="{x0-8}" y="{gy+4:.1f}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="10">{lbl}</text>'
+        )
+
+    # Vertical milestone guide lines
+    m_guides = []
+    for m_lbl, m_n, _, _ in milestones:
+        mx = nx(m_n)
+        crossed = (k == 0 and n >= m_n)
+        col = green if crossed else amber
+        short_tag = m_lbl.split()[0]
+        m_guides.append(
+            f'<line x1="{mx:.1f}" y1="{y0}" x2="{mx:.1f}" y2="{y1}" stroke="{col}" stroke-width="1" stroke-dasharray="4,4" opacity="0.65"/>'
+            f'<text x="{mx:.1f}" y="{y1+14}" text-anchor="middle" fill="{col}" font-family="ui-monospace, monospace" font-size="10">{short_tag}</text>'
+        )
+
+    # Bottom panel: 5 crisp progress countdown bars (y: 298 .. 450)
+    bar_x0, bar_w = 192, 470
+    bars_svg = []
+    for idx, (m_lbl, m_n, m_hr, m_desc) in enumerate(milestones):
+        by = 304 + idx * 30
+        frac = min(1.0, n / float(m_n))
+        fill_w = max(4.0, frac * bar_w)
+        crossed = (k == 0 and n >= m_n)
+        if k > 0:
+            bar_col = green
+            status_txt = f"H100 acquired ({k}/{n})"
+        elif crossed:
+            bar_col = green
+            status_txt = "CROSSED ✓ (100%)"
+        else:
+            bar_col = cyan if idx <= 2 else amber
+            rem_hr = max(0.0, (m_n - n) * cadence / 3600.0)
+            if rem_hr < 48.0:
+                rem_str = f"{rem_hr:.1f}h left"
+            else:
+                rem_str = f"{rem_hr/24.0:.1f}d left"
+            status_txt = f"{rem_str} ({frac*100:.1f}% | {n:,}/{m_n:,})"
+
+        bars_svg.append(
+            f'<text x="52" y="{by+13}" fill="{fg}" font-family="ui-monospace, monospace" font-size="11" font-weight="600">{m_lbl}</text>'
+            f'<rect x="{bar_x0}" y="{by}" width="{bar_w}" height="18" fill="#0f172a" rx="4" stroke="{grid}" stroke-width="1"/>'
+            f'<rect x="{bar_x0}" y="{by}" width="{fill_w:.1f}" height="18" fill="{bar_col}" rx="4" opacity="0.9"/>'
+            f'<text x="{bar_x0 + bar_w + 12}" y="{by+13}" fill="{green if crossed else fg}" font-family="ui-monospace, monospace" font-size="11">{status_txt}</text>'
+        )
+
+    marker_col = rose if k == 0 else green
+    marker_lbl = f"NOW: N={n:,}, p ≤ {ub95_pct:.2f}%"
+    lbl_x = min(x1 - 155, max(x0 + 8, cur_x + 10))
+    lbl_y = max(y0 + 16, cur_y - 10)
+
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+  <rect width="{W}" height="{H}" fill="{bg}" rx="12"/>
+  <text x="36" y="38" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700">
+    Statistical Evidence Countdown: Clopper-Pearson 95% &amp; 99% Bounds (k={k}, N={n:,})
+  </text>
+  <text x="36" y="60" fill="{muted}" font-family="ui-monospace, monospace" font-size="12">
+    Live 95% Upper Bound: p ≤ {ub95_pct:.3f}% (99%: ≤ {ub99_pct:.3f}%) | Human (10 clicks/day) median wait ≥ {st['human_min_median_wait_days']:.1f}d | {st['quadrants_covered']}/4 UTC quadrants
+  </text>
+
+  <!-- Top panel: Log-log Clopper-Pearson decay curve -->
+  <rect x="36" y="74" width="888" height="196" fill="{panel}" rx="8"/>
+  <text x="52" y="94" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    Log-Scale Exact Clopper-Pearson Upper Bound Trajectory (N = 10 → 25,000 probes at {cadence:.0f}s cadence)
+  </text>
+  {"".join(y_guides)}
+  {"".join(m_guides)}
+  <polyline fill="none" stroke="{purple}" stroke-width="1.6" stroke-dasharray="4,3" opacity="0.75" points="{all99_poly}"/>
+  <polyline fill="none" stroke="{cyan}" stroke-width="2.0" stroke-dasharray="5,4" opacity="0.5" points="{rem_poly}"/>
+  <polyline fill="none" stroke="{cyan}" stroke-width="3.0" points="{done_poly}"/>
+  <line x1="{cur_x:.1f}" y1="{y0}" x2="{cur_x:.1f}" y2="{y1}" stroke="{marker_col}" stroke-width="1.5" opacity="0.85"/>
+  <circle cx="{cur_x:.1f}" cy="{cur_y:.1f}" r="5.5" fill="{marker_col}" stroke="{fg}" stroke-width="1.5"/>
+  <text x="{lbl_x:.1f}" y="{lbl_y:.1f}" fill="{fg}" font-family="ui-monospace, monospace" font-size="11" font-weight="700">{marker_lbl}</text>
+  <rect x="705" y="80" width="10" height="3" fill="{cyan}"/>
+  <text x="720" y="86" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="10">95% CI upper</text>
+  <rect x="815" y="80" width="10" height="3" fill="{purple}"/>
+  <text x="830" y="86" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="10">99% CI upper</text>
+
+  <!-- Bottom panel: Live Milestone Countdown Bars -->
+  <rect x="36" y="280" width="888" height="184" fill="{panel}" rx="8"/>
+  <text x="52" y="298" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    Countdown to Pre-Registered Spendability Thresholds (Auto-Updated Every 15 Minutes)
+  </text>
+  {"".join(bars_svg)}
+</svg>
+'''
+    return svg
+
+
 def update_markers(path: Path, marker: str, body: str) -> None:
     if not path.exists():
         return
@@ -467,12 +629,15 @@ def main() -> int:
     svg_tl = render_timeline_svg(rows, st)
     svg_math = render_math_svg()
     svg_cu = render_cu_svg(cu_rows)
+    svg_cd = render_countdown_svg(st)
     ET.fromstring(svg_tl)
     ET.fromstring(svg_math)
     ET.fromstring(svg_cu)
+    ET.fromstring(svg_cd)
     (CHARTS_DIR / "h100_availability_timeline.svg").write_text(svg_tl, encoding="utf-8")
     (CHARTS_DIR / "queueing_hoarding_math.svg").write_text(svg_math, encoding="utf-8")
     (CHARTS_DIR / "cu_balance_trend.svg").write_text(svg_cu, encoding="utf-8")
+    (CHARTS_DIR / "confidence_countdown.svg").write_text(svg_cd, encoding="utf-8")
     (ROOT / "data" / "summary.json").write_text(json.dumps(st, indent=2) + "\n", encoding="utf-8")
 
     ub_line = (
