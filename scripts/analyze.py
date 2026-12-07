@@ -126,7 +126,7 @@ def compute_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
     human_1day_max_prob_pct = 100.0 * (1.0 - ((1.0 - ub95) ** 10))
     human_90day_max_prob_pct = 100.0 * (1.0 - ((1.0 - ub95) ** 900))
     human_min_median_wait_days = (math.log(2.0) / (-10.0 * math.log1p(-ub95))) if (0 < ub95 < 1.0) else 0.0
-    quadrants_covered = sum(1 for v in quadrants.values() if v["n"] >= 100)
+    quadrants_covered = sum(1 for v in quadrants.values() if v["n"] >= 550)
 
     time_to_first_min = None
     if hits and t0:
@@ -669,8 +669,15 @@ def main() -> int:
         ok = st["span_hr"] >= req_hr and st["quadrants_covered"] >= req_quads
         return "**CROSSED**" if ok else f"Pending ({st['span_hr']:.1f}h / {req_hr:g}h)"
 
+    def _q_status(qn: int) -> str:
+        if qn >= 550:
+            return "**Covered** (full 6h window)"
+        if qn > 0:
+            return f"In progress ({qn} / 550)"
+        return "Pending"
+
     q_lines = "\n".join(
-        f"| `{qname}` | `{qv['hits']}/{qv['n']}` | {'Covered' if qv['n'] >= 100 else 'Collecting'} |"
+        f"| `{qname}` | `{qv['hits']}/{qv['n']}` | {_q_status(qv['n'])} |"
         for qname, qv in st["by_quadrant"].items()
     )
     conf_block = (
@@ -682,7 +689,7 @@ def main() -> int:
         f"| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= {st['human_1day_max_prob_pct']:.2f}%`** |\n"
         f"| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= {st['human_90day_max_prob_pct']:.2f}%`** |\n"
         f"| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= {st['human_min_median_wait_days']:.1f} days`** |\n"
-        f"| **Global 6-Hour UTC Quadrants Covered (`>=100` probes each)** | **`{st['quadrants_covered']}/4`** |\n\n"
+        f"| **Global 6-Hour UTC Quadrants Fully Covered (`>=550` probes each)** | **`{st['quadrants_covered']}/4`** |\n\n"
         f"#### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)\n\n"
         f"| Horizon (`k=0`) | Exact 95% Upper Bound `p` | Implied Human (10 clicks/day) Reality | Status |\n"
         f"|---|---:|---|---|\n"
