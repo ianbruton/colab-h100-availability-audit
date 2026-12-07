@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""Reproducible statistical analysis & pure-SVG chart generator for Colab H100 API availability.
+
+Reads `data/availability_log.jsonl` (sanitized, zero PII/secrets), computes exact Clopper-Pearson
+binomial confidence intervals, timeout statistics, and queueing/hoarding models, regenerates
+`charts/h100_availability_timeline.svg` and `charts/queueing_hoarding_math.svg`, and refreshes
+the live stats block in `README.md` and `LINKEDIN.md`.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_PATH = ROOT / "data" / "availability_log.jsonl"
+CHARTS_DIR = ROOT / "charts"
+README_PATH = ROOT / "README.md"
+LINKEDIN_PATH = ROOT / "LINKEDIN.md"
+
+
+def load_rows(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def clopper_pearson_upper_k0(n: int, alpha: float = 0.05) -> float:
+    """Exact one-sided (1-alpha) upper confidence bound when k == 0 successes in n Bernoulli trials."""
+    if n <= 0:
+        return 1.0
+    return 1.0 - (alpha ** (1.0 / n))
+
+
+def compute_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    n = len(rows)
+    hits = [r for r in rows if r.get("available")]
+    k = len(hits)
+    n_429 = sum(1 for r in rows if "429" in str(r.get("reason", "")))
+    n_no_rt = sum(1 for r in rows if "NO_RUNTIMES" in str(r.get("reason", "")))
+    latencies = [float(r["elapsed_s"]) for r in rows if "elapsed_s" in r]
+    mean_lat = sum(latencies) / len(latencies) if latencies else 0.0
+    min_lat = min(latencies) if latencies else 0.0
+    max_lat = max(latencies) if latencies else 0.0
+
+    t0 = datetime.fromisoformat(rows[0]["ts_utc"].replace("Z", "+00:00")) if n else None
+    t1 = datetime.fromisoformat(rows[-1]["ts_utc"].replace("Z", "+00:00")) if n else None
+    span_min = (t1 - t0).total_seconds() / 60.0 if (t0 and t1) else 0.0
+    span_hr = span_min / 60.0
+
+    # Actual inter-attempt spacing
+    dts = []
+    for a, b in zip(rows[:-1], rows[1:]):
+        ta = datetime.fromisoformat(a["ts_utc"].replace("Z", "+00:00"))
+        tb = datetime.fromisoformat(b["ts_utc"].replace("Z", "+00:00"))
+        dts.append((tb - ta).total_seconds())
+    mean_cadence = sum(dts) / len(dts) if dts else 0.0
+
+    # Hourly rollup (UTC hour)
+    by_hour: dict[str, dict[str, int]] = defaultdict(lambda: {"n": 0, "hits": 0, "429": 0})
+    for r in rows:
+        hk = r["ts_utc"][:13] + ":00Z"
+        by_hour[hk]["n"] += 1
+        if r.get("available"):
+            by_hour[hk]["hits"] += 1
+        if "429" in str(r.get("reason", "")):
+            by_hour[hk]["429"] += 1
+
+    ub95 = clopper_pearson_upper_k0(n, 0.05) if k == 0 else None
+    time_to_first_min = None
+    if hits and t0:
+        th = datetime.fromisoformat(hits[0]["ts_utc"].replace("Z", "+00:00"))
+        time_to_first_min = (th - t0).total_seconds() / 60.0
+
+    return {
+        "n": n,
+        "k": k,
+        "hit_rate_pct": (100.0 * k / n) if n else 0.0,
+        "n_no_runtimes": n_no_rt,
+        "n_429": n_429,
+        "start_utc": rows[0]["ts_utc"] if n else "n/a",
+        "end_utc": rows[-1]["ts_utc"] if n else "n/a",
+        "span_min": round(span_min, 1),
+        "span_hr": round(span_hr, 2),
+        "mean_cadence_s": round(mean_cadence, 2),
+        "mean_lat_s": round(mean_lat, 2),
+        "min_lat_s": round(min_lat, 2),
+        "max_lat_s": round(max_lat, 2),
+        "ub95_pct": round(100.0 * ub95, 2) if ub95 is not None else None,
+        "time_to_first_min": round(time_to_first_min, 1) if time_to_first_min is not None else None,
+        "by_hour": dict(sorted(by_hour.items())),
+    }
+
+
+def render_timeline_svg(rows: list[dict[str, Any]], st: dict[str, Any]) -> str:
+    """Clean, high-contrast 2-panel SVG: (Top) Probe timeline & server timeout; (Bottom) Exact 95% CI upper bound."""
+    W, H = 960, 520
+    bg = "#0f172a"
+    panel = "#1e293b"
+    grid = "#334155"
+    fg = "#f8fafc"
+    muted = "#94a3b8"
+    red = "#f43f5e"
+    green = "#10b981"
+    amber = "#f59e0b"
+    cyan = "#38bdf8"
+
+    n = max(1, len(rows))
+    # Panel 1: Probe latency & outcome (y: 95..255, x: 80..910)
+    x0, x1 = 80, 910
+    y0, y1 = 95, 250
+    pw = x1 - x0
+    ph = y1 - y0
+    max_y = max(40.0, max((float(r["elapsed_s"]) for r in rows), default=35.0) + 4.0)
+
+    bars = []
+    step = pw / max(1, n)
+    bar_w = max(2.0, min(14.0, step * 0.72))
+    for i, r in enumerate(rows):
+        lat = float(r["elapsed_s"])
+        bh = (lat / max_y) * ph
+        bx = x0 + i * step + (step - bar_w) / 2.0
+        by = y1 - bh
+        col = green if r.get("available") else (amber if "429" in str(r.get("reason", "")) else red)
+        bars.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" fill="{col}" rx="1.5" opacity="0.9"/>')
+
+    # Panel 2: Exact 95% upper CI decay curve as N grows (y: 315..465, x: 80..910)
+    cy0, cy1 = 315, 465
+    ch = cy1 - cy0
+    pts = []
+    for i in range(1, n + 1):
+        ub = clopper_pearson_upper_k0(i, 0.05) * 100.0
+        px = x0 + ((i - 1) / max(1, n - 1)) * pw if n > 1 else x0
+        py = cy1 - (min(100.0, ub) / 100.0) * ch
+        pts.append(f"{px:.1f},{py:.1f}")
+    poly = " ".join(pts)
+
+    ub_str = f"<= {st['ub95_pct']:.2f}%" if st["ub95_pct"] is not None else f"{st['hit_rate_pct']:.2f}%"
+    subtitle = (
+        f"Endpoint: POST colaboratory.googleapis.com/v1beta/runtimes (H100, SHAPE_STANDARD) | "
+        f"Window: {st['start_utc']} -> {st['end_utc']} ({st['span_min']} min)"
+    )
+
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+  <rect width="{W}" height="{H}" fill="{bg}" rx="12"/>
+  <text x="36" y="38" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700">
+    Google Colab H100 Pure-API Availability Audit: {st['k']}/{st['n']} Acquired ({st['hit_rate_pct']:.1f}%) | {st['n_429']} HTTP 429s
+  </text>
+  <text x="36" y="60" fill="{muted}" font-family="ui-monospace, monospace" font-size="12">{subtitle}</text>
+
+  <!-- Panel 1 -->
+  <rect x="36" y="74" width="888" height="198" fill="{panel}" rx="8"/>
+  <text x="52" y="94" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    Per-Attempt Server Timeout &amp; Outcome (Mean miss: {st['mean_lat_s']}s | Cadence: {st['mean_cadence_s']}s under 2 req/min quota)
+  </text>
+  <line x1="{x0}" y1="{y1}" x2="{x1}" y2="{y1}" stroke="{grid}" stroke-width="1"/>
+  <line x1="{x0}" y1="{y1 - (32.0/max_y)*ph:.1f}" x2="{x1}" y2="{y1 - (32.0/max_y)*ph:.1f}" stroke="{amber}" stroke-width="1" stroke-dasharray="5,4"/>
+  <text x="{x1 - 215}" y="{y1 - (32.0/max_y)*ph - 5:.1f}" fill="{amber}" font-family="ui-monospace, monospace" font-size="11">~31.9s assignWithRetry deadline</text>
+  <text x="44" y="{y1 + 4}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">0s</text>
+  <text x="40" y="{y0 + 12}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">{int(max_y)}s</text>
+  {"".join(bars)}
+  <rect x="700" y="80" width="10" height="10" fill="{red}" rx="2"/>
+  <text x="715" y="89" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">NO_RUNTIMES</text>
+  <rect x="815" y="80" width="10" height="10" fill="{green}" rx="2"/>
+  <text x="830" y="89" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">ACQUIRED</text>
+
+  <!-- Panel 2 -->
+  <rect x="36" y="288" width="888" height="202" fill="{panel}" rx="8"/>
+  <text x="52" y="308" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    Exact Binomial 95% Upper Confidence Bound on Per-Attempt H100 Availability (Current: {ub_str} at N={st['n']})
+  </text>
+  <line x1="{x0}" y1="{cy1}" x2="{x1}" y2="{cy1}" stroke="{grid}" stroke-width="1"/>
+  <line x1="{x0}" y1="{cy1 - 0.5*ch:.1f}" x2="{x1}" y2="{cy1 - 0.5*ch:.1f}" stroke="{grid}" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="{x0}" y1="{cy1 - 0.1*ch:.1f}" x2="{x1}" y2="{cy1 - 0.1*ch:.1f}" stroke="{grid}" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="42" y="{cy1 + 4}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">0%</text>
+  <text x="38" y="{cy1 - 0.1*ch + 4:.1f}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">10%</text>
+  <text x="38" y="{cy1 - 0.5*ch + 4:.1f}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">50%</text>
+  <text x="34" y="{cy0 + 10}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">100%</text>
+  <polyline fill="none" stroke="{cyan}" stroke-width="2.5" points="{poly}"/>
+  <text x="{x0}" y="483" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">Attempt #1</text>
+  <text x="{x1 - 75}" y="483" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">Attempt #{st['n']}</text>
+</svg>
+'''
+    return svg
+
+
+def render_math_svg() -> str:
+    """Clean 2-panel systems math SVG: (Left) Whack-a-mole blind penalty; (Right) Hoarding equilibrium wait."""
+    W, H = 960, 420
+    bg = "#0f172a"
+    panel = "#1e293b"
+    grid = "#334155"
+    fg = "#f8fafc"
+    muted = "#94a3b8"
+    red = "#f43f5e"
+    amber = "#f59e0b"
+    cyan = "#38bdf8"
+    green = "#10b981"
+
+    # Left panel: K acceptable GPU tiers (K=1..5), sweep time = 35 * K, blind fraction = (K-1)/K
+    lx0, lx1, ly0, ly1 = 76, 445, 115, 345
+    lw, lh = lx1 - lx0, ly1 - ly0
+    left_bars = []
+    for idx, k in enumerate([1, 2, 3, 4, 5]):
+        sweep = 35 * k
+        blind = int(round(100 * (k - 1) / k))
+        bh = (sweep / 200.0) * lh
+        bx = lx0 + 16 + idx * 70
+        by = ly1 - bh
+        col = cyan if k == 1 else (amber if k <= 3 else red)
+        left_bars.append(
+            f'<rect x="{bx}" y="{by:.1f}" width="44" height="{bh:.1f}" fill="{col}" rx="4"/>'
+            f'<text x="{bx+22}" y="{by-6:.1f}" text-anchor="middle" fill="{fg}" font-family="ui-monospace, monospace" font-size="11">{sweep}s</text>'
+            f'<text x="{bx+22}" y="{by+16:.1f}" text-anchor="middle" fill="{bg}" font-family="ui-monospace, monospace" font-size="10" font-weight="700">{blind}%</text>'
+            f'<text x="{bx+22}" y="{ly1+16}" text-anchor="middle" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">K={k}</text>'
+        )
+
+    # Right panel: Expected Wait E[W] = H * (N_wait / C) for H=2h (FIFO / honest) vs H=8h vs H=16h (hoarding)
+    rx0, rx1, ry0, ry1 = 540, 910, 115, 345
+    rw, rh = rx1 - rx0, ry1 - ry0
+    max_w = 16.0  # hours
+    curves = []
+    for h_val, col, label in [(2.0, green, "H=2h (Honest short runs)"), (8.0, amber, "H=8h (Moderate hold)"), (16.0, red, "H=16h (Rational hoarding)")]:
+        pts = []
+        for step_i in range(21):
+            ratio = step_i * 0.05  # N_wait / C in [0.0, 1.0]
+            ew = min(max_w, h_val * ratio)
+            px = rx0 + ratio * rw
+            py = ry1 - (ew / max_w) * rh
+            pts.append(f"{px:.1f},{py:.1f}")
+        curves.append(f'<polyline fill="none" stroke="{col}" stroke-width="3" points="{" ".join(pts)}"/>')
+
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+  <rect width="{W}" height="{H}" fill="{bg}" rx="12"/>
+  <text x="36" y="38" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19" font-weight="700">
+    Why Colab&apos;s Missing Queue + 2 req/min Cap Causes Whack-a-Mole &amp; Card Hoarding
+  </text>
+  <text x="36" y="58" fill="{muted}" font-family="ui-monospace, monospace" font-size="12">
+    Derived from Google Service Usage quota (create_runtime_requests = 2/min/user total) &amp; Little&apos;s Law (E[Wait] = H * N_wait / C)
+  </text>
+
+  <!-- Left Panel -->
+  <rect x="36" y="76" width="430" height="316" fill="{panel}" rx="8"/>
+  <text x="52" y="98" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    1. Multi-GPU Whack-a-Mole Penalty (No Preference List)
+  </text>
+  <text x="52" y="114" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">
+    Full sweep time (top) &amp; % time blind to preferred GPU (inside bar)
+  </text>
+  <line x1="{lx0}" y1="{ly1}" x2="{lx1}" y2="{ly1}" stroke="{grid}" stroke-width="1"/>
+  {"".join(left_bars)}
+  <text x="250" y="380" text-anchor="middle" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">
+    Acceptable GPU types K (35s/card under 2/min global cap)
+  </text>
+
+  <!-- Right Panel -->
+  <rect x="494" y="76" width="430" height="316" fill="{panel}" rx="8"/>
+  <text x="510" y="98" fill="{fg}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">
+    2. Hoarding Multiplier: E[Wait] = H &times; (N_wait / C)
+  </text>
+  <text x="510" y="114" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">
+    Expiring CUs ($0 marginal idle cost) push hold time H from 2h &rarr; 16h
+  </text>
+  <line x1="{rx0}" y1="{ry1}" x2="{rx1}" y2="{ry1}" stroke="{grid}" stroke-width="1"/>
+  <line x1="{rx0}" y1="{ry0}" x2="{rx0}" y2="{ry1}" stroke="{grid}" stroke-width="1"/>
+  <line x1="{rx0}" y1="{ry1 - 0.5*rh:.1f}" x2="{rx1}" y2="{ry1 - 0.5*rh:.1f}" stroke="{grid}" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="{rx0-8}" y="{ry1+4}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">0h</text>
+  <text x="{rx0-8}" y="{ry1 - 0.5*rh + 4:.1f}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">8h</text>
+  <text x="{rx0-8}" y="{ry0+10}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">16h</text>
+  <text x="{rx0}" y="{ry1+16}" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">0.0</text>
+  <text x="{rx0+rw/2:.0f}" y="{ry1+16}" text-anchor="middle" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">0.5</text>
+  <text x="{rx1}" y="{ry1+16}" text-anchor="end" fill="{muted}" font-family="ui-monospace, monospace" font-size="11">1.0</text>
+  <text x="{rx0+rw/2:.0f}" y="380" text-anchor="middle" fill="{muted}" font-family="ui-sans-serif, sans-serif" font-size="11">
+    Excess Contender Ratio (N_wait / Fleet Size C)
+  </text>
+  {"".join(curves)}
+  <rect x="556" y="128" width="10" height="10" fill="{red}" rx="2"/>
+  <text x="572" y="137" fill="{fg}" font-family="ui-sans-serif, sans-serif" font-size="11">H = 16h (hoarding equilibrium)</text>
+  <rect x="556" y="146" width="10" height="10" fill="{amber}" rx="2"/>
+  <text x="572" y="155" fill="{fg}" font-family="ui-sans-serif, sans-serif" font-size="11">H = 8h (moderate pinning)</text>
+  <rect x="556" y="164" width="10" height="10" fill="{green}" rx="2"/>
+  <text x="572" y="173" fill="{fg}" font-family="ui-sans-serif, sans-serif" font-size="11">H = 2h (honest FIFO turnover)</text>
+</svg>
+'''
+    return svg
+
+
+def update_markers(path: Path, marker: str, body: str) -> None:
+    if not path.exists():
+        return
+    txt = path.read_text(encoding="utf-8")
+    pat = re.compile(rf"(<!-- {marker}:start -->).*?(<!-- {marker}:end -->)", flags=re.DOTALL)
+    if pat.search(txt):
+        new_txt = pat.sub(rf"\1\n{body}\n\2", txt)
+        path.write_text(new_txt, encoding="utf-8")
+
+
+def main() -> int:
+    rows = load_rows(DATA_PATH)
+    if not rows:
+        print("No data rows in", DATA_PATH)
+        return 1
+    st = compute_stats(rows)
+    CHARTS_DIR.mkdir(parents=True, exist_ok=True)
+    (CHARTS_DIR / "h100_availability_timeline.svg").write_text(render_timeline_svg(rows, st), encoding="utf-8")
+    (CHARTS_DIR / "queueing_hoarding_math.svg").write_text(render_math_svg(), encoding="utf-8")
+    (ROOT / "data" / "summary.json").write_text(json.dumps(st, indent=2) + "\n", encoding="utf-8")
+
+    ub_line = (
+        f"`<= {st['ub95_pct']:.2f}%` (exact binomial Clopper-Pearson 95% upper bound for `k=0, n={st['n']}`)"
+        if st["ub95_pct"] is not None
+        else f"`{st['hit_rate_pct']:.2f}%` (`{st['k']}/{st['n']}`)"
+    )
+    ttf_line = f"`{st['time_to_first_min']} min`" if st["time_to_first_min"] is not None else f"`Still waiting (>{st['span_min']} min elapsed)`"
+
+    md_block = (
+        f"| Metric | Measured Value |\n"
+        f"|---|---|\n"
+        f"| **Observation Window (UTC)** | `{st['start_utc']}` → `{st['end_utc']}` (**{st['span_min']} min** / {st['span_hr']} hr) |\n"
+        f"| **Clean `v1beta/runtimes` H100 Attempts** | **`{st['k']}/{st['n']}` acquired (`{st['hit_rate_pct']:.2f}%`)** |\n"
+        f"| **HTTP 429 Rate-Limit Errors** | **`{st['n_429']}`** (paced cleanly at `{st['mean_cadence_s']}s` under Google's `2/min/user` cap) |\n"
+        f"| **Mean Server-Side Timeout on Miss** | **`{st['mean_lat_s']}s`** (`min {st['min_lat_s']}s`, `max {st['max_lat_s']}s`) |\n"
+        f"| **Exact 95% Upper Bound on Per-Attempt `p`** | {ub_line} |\n"
+        f"| **Time to First H100** | {ttf_line} |"
+    )
+    update_markers(README_PATH, "live-stats", md_block)
+    print(json.dumps(st, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
