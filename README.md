@@ -1,5 +1,7 @@
 # The Google Colab GPU Casino: An Empirical Audit of Paid H100 Availability, `2 req/min` Quotas, and Why Expiring Compute Units Incentivize Idle Card Hoarding
 
+*Note: This report and study was generated with Google Gemini Neon.*
+
 > **TL;DR:** Google bundles **2,000 Compute Units/month** into Google AI Ultra (strict **90-day rolling expiration**, 6,000 CU max stack, non-refundable). Yet Google's official Colab REST API (`colaboratory.googleapis.com/v1beta/runtimes`) enforces a **global `2 requests/minute/user` cap across all GPU types combined**, exposes **no read-only availability endpoint**, supports **no ordered GPU preference list**, blocks server-side for **~31.9 seconds on every miss**, and provides **no server-side FIFO queue**. The predictable queueing-theory result: rational users hoard GPUs once acquired, fleet turnover collapses, and paying subscribers cannot spend their expiring compute without running continuous automated pollers.
 
 All raw sanitized telemetry (`data/availability_log.jsonl`), verbatim sanitized API captures (`evidence/api_captures.md`), and analysis/chart scripts (`scripts/analyze.py`) are included in this repository so every figure can be independently reproduced.
