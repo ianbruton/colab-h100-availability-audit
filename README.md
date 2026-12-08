@@ -17,12 +17,12 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-08T02:29:21Z` (**1191.8 min** / 19.86 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`0/2043` acquired (`0.00%`)** |
-| **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.02s` under Google's `2/min/user` cap) |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-08T02:33:56Z` (**1196.4 min** / 19.94 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`0/2049` acquired (`0.00%`)** |
+| **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.05s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`31.97s`** (`min 30.47s`, `max 33.56s`) |
-| **Exact Upper Bound on Per-Attempt `p`** | `<= 0.146%` (95% CI) / `<= 0.225%` (99% CI) (exact binomial Clopper-Pearson upper bound for `k=0, n=2043`) |
-| **Time to First H100** | `Still waiting (1191.8 min / 19.86 hr elapsed)` |
+| **Exact Upper Bound on Per-Attempt `p`** | `<= 0.146%` (95% CI) / `<= 0.225%` (99% CI) (exact binomial Clopper-Pearson upper bound for `k=0, n=2049`) |
+| **Time to First H100** | `Still waiting (1196.4 min / 19.94 hr elapsed)` |
 <!-- live-stats:end -->
 
 ![Colab H100 Pure-API Availability Timeline](charts/h100_availability_timeline.svg)
@@ -129,15 +129,15 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 ![Statistical Evidence Countdown to Clopper-Pearson Confidence Thresholds](charts/confidence_countdown.svg)
 
 <!-- conformity-stats:start -->
-#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=2043`)
+#### Live Derived Feasibility Bounds (95% Confidence, `k=0, n=2049`)
 
 | Empirical Spendability Metric | Live 95% Bound |
 |---|---|
 | **Max Per-Attempt H100 Hit Rate `p`** | **`<= 0.146%`** (99% CI: `<= 0.225%`) |
-| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 6.64 hours`** per H100 |
-| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 1.46%`** |
-| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 73.28%`** |
-| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 47.3 days`** |
+| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 6.66 hours`** per H100 |
+| **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 1.45%`** |
+| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 73.18%`** |
+| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 47.4 days`** |
 | **Global 6-Hour UTC Quadrants Fully Covered (`>=550` probes each)** | **`3/4`** |
 
 #### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)
@@ -154,7 +154,7 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 
 | UTC Window | Acquired / Probes | Status |
 |---|---:|---|
-| `00-06 UTC (US Eve / Asia AM)` | `0/257` | In progress (257 / 550) |
+| `00-06 UTC (US Eve / Asia AM)` | `0/263` | In progress (263 / 550) |
 | `06-12 UTC (EU AM / Asia PM)` | `0/552` | **Covered** (full 6h window) |
 | `12-18 UTC (EU PM / US AM)` | `0/617` | **Covered** (full 6h window) |
 | `18-24 UTC (US PM / EU Night)` | `0/617` | **Covered** (full 6h window) |
