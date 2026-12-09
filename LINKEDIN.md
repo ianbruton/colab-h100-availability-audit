@@ -20,7 +20,7 @@ So I stopped guessing and instrumented my actual ML job runner (a **bona fide, r
 4. **No server-side FIFO queue → rational card hoarding.** Because unused CUs expire in 90 days (making the marginal cost of keeping a GPU idle `$0`), rational users hoard GPUs up to the 24h cap once they snag one, crushing fleet turnover and starving everyone else. (In this audit, we strictly run single-project `< 2 req/min` with zero hoarding and release any acquired GPU after a max 15-minute grace window.)
 
 <!-- linkedin-stats:start -->
-**Measured (53.80 hours continuous, 35s cadence, 0 HTTP 429s):** **1/4608** H100s acquired (`0.02%`, time to first H100: **2755.5 min**).
+**Measured (54.06 hours continuous, 35s cadence, 0 HTTP 429s):** **1/4634** H100s acquired (`0.02%`, time to first H100: **2755.5 min**).
 <!-- linkedin-stats:end -->
 
 Google is one of the largest cloud providers on Earth. Four standard primitives fix this overnight:
