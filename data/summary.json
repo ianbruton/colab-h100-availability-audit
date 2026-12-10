@@ -1,27 +1,27 @@
 {
-  "n": 6075,
+  "n": 6101,
   "k": 1,
-  "hit_rate_pct": 0.01646090534979424,
-  "n_no_runtimes": 6073,
+  "hit_rate_pct": 0.016390755613833796,
+  "n_no_runtimes": 6099,
   "n_429": 0,
   "start_utc": "2026-12-07T06:37:30Z",
-  "end_utc": "2026-12-10T02:43:50Z",
-  "span_min": 4086.3,
-  "span_hr": 68.11,
+  "end_utc": "2026-12-10T02:59:00Z",
+  "span_min": 4101.5,
+  "span_hr": 68.36,
   "mean_cadence_s": 35.05,
   "mean_lat_s": 32.05,
   "min_lat_s": 3.54,
   "max_lat_s": 470.86,
-  "ub95_pct": 0.0781,
-  "ub99_pct": 0.1092,
-  "poller_min_expected_wait_hr": 12.47,
-  "human_1day_max_prob_pct": 0.78,
-  "human_90day_max_prob_pct": 50.48,
-  "human_min_median_wait_days": 88.8,
+  "ub95_pct": 0.0777,
+  "ub99_pct": 0.1088,
+  "poller_min_expected_wait_hr": 12.52,
+  "human_1day_max_prob_pct": 0.77,
+  "human_90day_max_prob_pct": 50.33,
+  "human_min_median_wait_days": 89.1,
   "quadrants_covered": 4,
   "by_quadrant": {
     "00-06 UTC (US Eve / Asia AM)": {
-      "n": 1149,
+      "n": 1175,
       "hits": 1
     },
     "06-12 UTC (EU AM / Asia PM)": {
@@ -350,7 +350,7 @@
       "429": 0
     },
     "2026-12-10T02:00Z": {
-      "n": 76,
+      "n": 102,
       "hits": 0,
       "429": 0
     }
