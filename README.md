@@ -17,11 +17,11 @@ Using a paid Google AI Ultra account with **2,783.64 Compute Units** and confirm
 <!-- live-stats:start -->
 | Metric | Measured Value |
 |---|---|
-| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-10T00:58:15Z` (**3980.8 min** / 66.35 hr) |
-| **Clean `v1beta/runtimes` H100 Attempts** | **`1/5894` acquired (`0.02%`)** |
+| **Observation Window (UTC)** | `2026-12-07T06:37:30Z` → `2026-12-10T01:13:25Z` (**3995.9 min** / 66.6 hr) |
+| **Clean `v1beta/runtimes` H100 Attempts** | **`1/5920` acquired (`0.02%`)** |
 | **HTTP 429 Rate-Limit Errors** | **`0`** (paced cleanly at `35.05s` under Google's `2/min/user` cap) |
 | **Mean Server-Side Timeout on Miss** | **`32.05s`** (`min 3.54s`, `max 470.86s`) |
-| **Exact Upper Bound on Per-Attempt `p`** | `<= 0.081%` (95% CI) / `<= 0.113%` (99% CI) (exact binomial Clopper-Pearson upper bound for `k=1, n=5894`) |
+| **Exact Upper Bound on Per-Attempt `p`** | `<= 0.080%` (95% CI) / `<= 0.112%` (99% CI) (exact binomial Clopper-Pearson upper bound for `k=1, n=5920`) |
 | **Time to First H100** | `2755.5 min` |
 <!-- live-stats:end -->
 
@@ -129,32 +129,32 @@ When you unbundle the `2,000 CUs/month` allowance using Google's own published s
 ![Statistical Evidence Countdown to Clopper-Pearson Confidence Thresholds](charts/confidence_countdown.svg)
 
 <!-- conformity-stats:start -->
-#### Live Derived Feasibility Bounds (95% Confidence, `k=1, n=5894`)
+#### Live Derived Feasibility Bounds (95% Confidence, `k=1, n=5920`)
 
 | Empirical Spendability Metric | Live 95% Bound |
 |---|---|
-| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 0.081%`** (99% CI: `<= 0.113%`) |
-| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 12.10 hours`** per H100 |
+| **Max Per-Attempt H100 Hit Rate `p`** | **`<= 0.080%`** (99% CI: `<= 0.112%`) |
+| **Min Expected Wait (24/7 Automated API Poller)** | **`>= 12.15 hours`** per H100 |
 | **Max 1-Day Hit Prob (Human, 10 manual clicks/day)** | **`<= 0.80%`** |
-| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 51.54%`** |
-| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 86.1 days`** |
+| **Max 90-Day Hit Prob (Human, 10 clicks/day before CU expiry)** | **`<= 51.39%`** |
+| **Min Median Calendar Wait for 1st H100 (Human, 10 clicks/day)** | **`>= 86.5 days`** |
 | **Global 6-Hour UTC Quadrants Fully Covered (`>=550` probes each)** | **`4/4`** |
 
 #### Pre-Registered Statistical Evidence Milestones (30-Day Continuous Run)
 
 | Horizon (`k=0`) | Exact 95% Upper Bound `p` | Implied Human (10 clicks/day) Reality | Status |
 |---|---:|---|---|
-| **2 hours** (`~206` probes) | `<= 1.44%` | `<= 13.5%` chance/day; median wait `>= 4.8 days` | H100 acquired (`1/5894`, evaluate empirical rate) |
-| **6 hours** (`~617` probes) | `<= 0.48%` | `<= 4.7%` chance/day; median wait `>= 14.3 days` | H100 acquired (`1/5894`, evaluate empirical rate) |
-| **24 hours** (`~2,469` probes, **4/4 UTC quadrants**) | `<= 0.121%` | **Full global cycle:** median human wait **`>= 57 days`** (>63% of 90-day CU expiry!) | H100 acquired (`1/5894`, evaluate empirical rate) |
-| **72 hours** (`~7,406` probes, 3 global days) | `<= 0.040%` | Even 24/7 poller wait **`>= 24h`**; human **`<= 30.5%`** chance in entire 90-day window | H100 acquired (`1/5894`, evaluate empirical rate) |
-| **7 days** (`~17,280` probes, weekday + weekend) | `<= 0.017%` | 24/7 poller wait **`>= 56h`**; human **`<= 14.4%`** chance before all CUs expire | H100 acquired (`1/5894`, evaluate empirical rate) |
+| **2 hours** (`~206` probes) | `<= 1.44%` | `<= 13.5%` chance/day; median wait `>= 4.8 days` | H100 acquired (`1/5920`, evaluate empirical rate) |
+| **6 hours** (`~617` probes) | `<= 0.48%` | `<= 4.7%` chance/day; median wait `>= 14.3 days` | H100 acquired (`1/5920`, evaluate empirical rate) |
+| **24 hours** (`~2,469` probes, **4/4 UTC quadrants**) | `<= 0.121%` | **Full global cycle:** median human wait **`>= 57 days`** (>63% of 90-day CU expiry!) | H100 acquired (`1/5920`, evaluate empirical rate) |
+| **72 hours** (`~7,406` probes, 3 global days) | `<= 0.040%` | Even 24/7 poller wait **`>= 24h`**; human **`<= 30.5%`** chance in entire 90-day window | H100 acquired (`1/5920`, evaluate empirical rate) |
+| **7 days** (`~17,280` probes, weekday + weekend) | `<= 0.017%` | 24/7 poller wait **`>= 56h`**; human **`<= 14.4%`** chance before all CUs expire | H100 acquired (`1/5920`, evaluate empirical rate) |
 
 #### Global Timezone Coverage (Eliminating Peak-Hour Bias)
 
 | UTC Window | Acquired / Probes | Status |
 |---|---:|---|
-| `00-06 UTC (US Eve / Asia AM)` | `1/968` | **Covered** (full 6h window) |
+| `00-06 UTC (US Eve / Asia AM)` | `1/994` | **Covered** (full 6h window) |
 | `06-12 UTC (EU AM / Asia PM)` | `0/1332` | **Covered** (full 6h window) |
 | `12-18 UTC (EU PM / US AM)` | `0/1759` | **Covered** (full 6h window) |
 | `18-24 UTC (US PM / EU Night)` | `0/1835` | **Covered** (full 6h window) |
